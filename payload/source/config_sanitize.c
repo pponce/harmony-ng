@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include "channel_tuning.h"
 #include "bt_adapters.h"
 #include "config_sanitize.h"
 #include "step_value.h"
@@ -2073,6 +2074,11 @@ static int sanitize_devices_json_impl(cJSON *root, int for_import) {
                 changed = 1;
             }
         }
+
+        const char *finish = channel_finish_named(clean_cmds, cJSON_GetStringValue(
+            cJSON_GetObjectItemCaseSensitive(src_d, "channelFinishCommand")));
+        if (finish) cJSON_AddStringToObject(cdev, "channelFinishCommand", finish);
+        else if (cJSON_HasObjectItem(src_d, "channelFinishCommand")) changed = 1;
 
         /* Inputs (3.2, design 5), checked against the commands as stored: an entry that cannot be
          * stored (a hand-edited file, a deleted command) is left out with one log line, never the

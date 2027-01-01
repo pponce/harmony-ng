@@ -34,6 +34,18 @@ function edited(device: Device, edit: (form: ReturnType<typeof deviceForm>) => v
 }
 
 describe('deviceForm', () => {
+  it('keeps a channel finish command unless edited and supports clearing it', () => {
+    const stored = { ...tv, channelFinishCommand: 'Select' };
+    expect(deviceForm(stored).channelFinishCommand).toBe('Select');
+    expect(formChanges(stored, deviceForm(stored))).not.toHaveProperty('channelFinishCommand');
+    expect(edited(stored, (form) => (form.channelFinishCommand = ''))).toEqual({
+      channelFinishCommand: '',
+    });
+    expect(edited(tv, (form) => (form.channelFinishCommand = 'Select'))).toEqual({
+      channelFinishCommand: 'Select',
+    });
+  });
+
   it('shows the values the Hub uses when it stores none', () => {
     const form = deviceForm(player);
 

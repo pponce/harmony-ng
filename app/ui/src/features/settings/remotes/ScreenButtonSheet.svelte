@@ -95,6 +95,7 @@
         devices,
         at.scope === 'device' ? at.deviceId : deviceId,
         at.scope === 'activity' && apps !== null,
+        at.scope === 'device',
       ),
     ),
   );
@@ -131,6 +132,7 @@
         ]
       : []),
     { value: 'command', label: t('remotes.action_command') },
+    ...(onActivity ? [] : [{ value: 'device_numpad', label: t('remote_map.page_numpad') }]),
     ...(onActivity && (sequences.length > 0 || form.action === 'sequence')
       ? [{ value: 'sequence', label: t('sequences.action_label') }]
       : []),
@@ -153,11 +155,13 @@
         ? (sequences.find((s) => s.id === form.sequenceId)?.name ?? form.sequenceId)
         : form.action === 'open_app'
           ? (apps?.find((a) => a.id === form.app)?.name ?? form.app)
-          : form.action === 'kept'
-            ? ''
-            : selectedDevice && selectedCommand
-              ? commandTitle(selectedDevice, selectedCommand, devices)
-              : '',
+          : form.action === 'device_numpad'
+            ? '123'
+            : form.action === 'kept'
+              ? ''
+              : selectedDevice && selectedCommand
+                ? commandTitle(selectedDevice, selectedCommand, devices)
+                : '',
   );
 
   /** What value the picked command takes (docs/API.md 12.4): none for most commands. */

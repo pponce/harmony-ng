@@ -142,6 +142,11 @@ screen_place_t screen_place(void) {
         case VIEW_NUMPAD:     p.section = SECTION_HOME; p.depth = RF_ACT_PAGES_MAX + 2; break;
         case VIEW_GESTURES:   p.section = SECTION_HOME; p.depth = RF_ACT_PAGES_MAX + 2; break;
         case VIEW_FAVORITES:  p.section = SECTION_HOME; p.depth = RF_ACT_PAGES_MAX + 3; break; /* after the number pad */
+        case VIEW_DEVICE_NUMPAD:
+            p.section = SECTION_DEVICES;
+            p.depth = (g_browse_ha == 3 ? 1 : g_browse_ha) + 2;
+            p.id = 2000 + g_browse_dev;
+            break;
         case VIEW_DEVICE_BROWSER:
             p.section = SECTION_DEVICES;
             /* the device list 0, the Home Assistant groups 1, a group 2, a group of the user's 1; a device one deeper, the
@@ -218,6 +223,10 @@ static bool neighbour(int delta, bool vertical, ui_view_t *target) {
         if (!gestures_available()) return false;
         *target = delta < 0 ? VIEW_GESTURES : VIEW_DEVICES;
         return g_current_view == (delta < 0 ? VIEW_DEVICES : VIEW_GESTURES);
+    }
+    if (g_current_view == VIEW_DEVICE_NUMPAD) {
+        *target = VIEW_DEVICE_BROWSER;
+        return delta > 0;
     }
     if (g_current_view == VIEW_DEVICE_BROWSER && device_browser_in_sub()) {
         *target = g_browse_dev >= 0 ? device_browser_parent() : VIEW_DEVICE_BROWSER;

@@ -142,6 +142,7 @@ STOCK_GESTURE_REMOVED = 4  # ButtonState of a gesture the user cleared on the re
 # The config push carries 255 entries per remote (RF_BUTTON_LIST_MAX in rf_proto.h); room is kept
 # for the activity start/stop keys, so 240 of them are on-screen buttons (rf_button_list.c)
 SCREEN_BUTTONS_PER_REMOTE = 240
+DEVICE_PAGE_MAX = 255  # RF_MSG_DEVICE_CMD_CHUNK, independent of the activity list
 
 # Fallback map when a stock activity has no ButtonMap: hub button -> stock command names to try
 DEFAULT_BUTTON_COMMANDS: Dict[str, List[str]] = {
@@ -488,6 +489,37 @@ def _command_named(commands: List[Dict[str, Any]], name: str) -> Optional[str]:
         if isinstance(cname, str) and _fold(cname) == want:
             return cname
     return None
+
+
+def _channel_finish_named(commands: List[Dict[str, Any]], name: Any) -> Optional[str]:
+    if not isinstance(name, str) or not name or len(name.encode("utf-8")) >= 128:
+        return None
+    for cmd in commands:
+        if isinstance(cmd, dict) and _fold(str(cmd.get("name") or "")) == _fold(name):
+            return None if _is_macro_command(cmd) or cmd.get("isMacro") is True else cmd["name"]
+    return None
+
+
+def _stock_channel_finish(item: Dict[str, Any], commands: List[Dict[str, Any]], name: str,
+                          warnings: List[str]) -> Optional[str]:
+    """Stock often stores an empty IR press as a placeholder. Never shorten a sequence."""
+    actions = _stock_feature(item, "ChannelTuningFeature").get("FinishActions")
+    if not isinstance(actions, list):
+        return None
+    finish = None
+    for a in actions:
+        if not isinstance(a, dict):
+            continue
+        cmd = a.get("IRCommandName") or a.get("CommandName") or ""
+        if a.get("__type") == "IRPressAction" and not cmd:
+            continue
+        if a.get("__type") == "IRPressAction" and finish is None and _int(a.get("Duration"), 0) == 0:
+            finish = _channel_finish_named(commands, cmd)
+            if finish:
+                continue
+        warnings.append(f"device '{name}': channel finish needs one available command without a hold, skipped")
+        return None
+    return finish
 
 
 def clean_device_inputs(inputs: Any, commands: List[Dict[str, Any]]) -> List[Dict[str, str]]:
@@ -937,6 +969,9 @@ def migrate_stock_devices(device_list_path: str, function_list_path: Optional[st
             dev_obj["mqttTopic"] = "{base_topic}/button/{device}/{command}"
             dev_obj["mqttPulseMs"] = 1000
 
+        finish = _stock_channel_finish(item, clean_cmds, name, warnings)
+        if finish:
+            dev_obj["channelFinishCommand"] = finish
         inputs = stock_device_inputs(item, clean_cmds, name, warnings)
         if inputs:
             dev_obj["inputs"] = inputs
@@ -1433,7 +1468,7 @@ def generate_stock_remote_maps(map_list_path: str, devices_obj: Dict[str, Any], 
     """Convert the stock MapList.json ButtonMaps into hub_rf remote maps, one per stock remote.
 
     Activity maps become activities -> id -> button, device maps (device browser) become
-    devices -> id -> button, an activity's screen buttons become its screen_buttons list, except
+    devices -> id -> button and its ordered screen_buttons. An activity's screen_buttons exclude
     its number pad buttons (FunctionGroupType 2, commands 0-9, the dash and Enter: see
     STOCK_NUMPAD_KEYS), which bind its keys Number0..Number9, NumberPlus and NumberEnter. A
     remote's Root map (the keys with nothing running) becomes the "-1" entry, and a key that
@@ -1483,12 +1518,26 @@ def generate_stock_remote_maps(map_list_path: str, devices_obj: Dict[str, Any], 
         numpad: List[Tuple[str, Dict[str, Any], Tuple[Tuple[int, int], Dict[str, Any]]]] = []
         root_commands = 0
 
+        def device_pad(b: Any) -> bool:
+            if kind != "Device" or not isinstance(b, dict) or b.get("__type") != "SoftRemoteButton":
+                return False
+            act = b.get("ButtonAction")
+            return (isinstance(act, dict) and act.get("__type") == "ButtonClientAction"
+                    and act.get("ActionName") == "Numpad")
+
+        has_device_pad = any(device_pad(b) for b in bm.get("Buttons") or [])
         for pos, b in enumerate(bm.get("Buttons") or []):
             if not isinstance(b, dict):
                 continue
             btype = b.get("__type")
             if btype == "GestureRemoteButton":
                 _import_gesture(b, kind, label, target, devs, dev_map, act_map, dropped, warnings)
+                continue
+            if device_pad(b):
+                # The shortcut shares the main menu's positions despite being in group 36.
+                menu = b.get("MenuItem") or {}
+                soft.append(((0, _int(menu.get("IndexInMenu"), 0), pos),
+                             {"action": "open_page", "page": "numpad", "label": str(b.get("TextOnRemote") or "123")[:32]}))
                 continue
             short_raw = b.get("ButtonAction")
             long_raw = b.get("ButtonLongPressAction")
@@ -1526,7 +1575,7 @@ def generate_stock_remote_maps(map_list_path: str, devices_obj: Dict[str, Any], 
                     continue
                 target[hub_key] = entry
             elif btype == "SoftRemoteButton":
-                if kind != "Activity":
+                if kind == "Root" or (kind == "Device" and not cmd):
                     continue
                 act = short_raw or {}
                 group = _int(b.get("FunctionGroupType"), 0)
@@ -1535,9 +1584,13 @@ def generate_stock_remote_maps(map_list_path: str, devices_obj: Dict[str, Any], 
                 # the position in the map is the last sort key: buttons of one group and index keep
                 # the map's order, also one that goes back to the screen after the loop
                 fallback_cmd = cmd or (long_e or dbl_e or {}).get("command") or ""
+                limit = 32 if kind == "Device" else 12
                 on_screen = ((group, _int(menu.get("IndexInMenu"), 0), pos),
-                             dict(entry, label=str(b.get("TextOnRemote") or fallback_cmd)[:12]))
-                if group == STOCK_NUMPAD_GROUP and pad_key:
+                             dict(entry, label=str(b.get("TextOnRemote") or fallback_cmd)[:limit]))
+                if has_device_pad and not pad_key:
+                    # A pad key can name a different command, e.g. NumberPlus sends Clear.
+                    pad_key = STOCK_NUMPAD_KEYS.get(str(b.get("TextOnRemote") or "").lower())
+                if (kind == "Activity" or has_device_pad) and group == STOCK_NUMPAD_GROUP and pad_key:
                     numpad.append((pad_key, entry, on_screen))
                 else:
                     soft.append(on_screen)
@@ -1565,7 +1618,14 @@ def generate_stock_remote_maps(map_list_path: str, devices_obj: Dict[str, Any], 
             target["startPage"] = "numpad"
         if soft:
             soft.sort(key=lambda x: x[0])
-            rmap["_screen"][ctx] = [e for _, e in soft]
+            if kind == "Device":
+                # No array means show all device commands. Never replace that fallback with [].
+                if len(soft) > DEVICE_PAGE_MAX:
+                    warnings.append(f"device {ctx}: {len(soft)} screen buttons, kept the first {DEVICE_PAGE_MAX}")
+                target["screen_buttons"] = [e for _, e in soft[:DEVICE_PAGE_MAX]]
+                rmap["_device_count"] = rmap.get("_device_count", 0) + len(soft)
+            else:
+                rmap["_screen"][ctx] = [e for _, e in soft]
         if not target and not soft:
             # A map with nothing left to import (empty, or every button skipped above) counts as
             # none: an activity then gets the default keys (_complete_remote_map()), and an
@@ -1591,6 +1651,7 @@ def generate_stock_remote_maps(map_list_path: str, devices_obj: Dict[str, Any], 
         # The pad keys came from screen buttons: they count, so that the touchscreen remote keeps
         # slot 1 also when its only screen buttons were the number pad
         rmap["_screen_count"] = sum(len(v) for v in screen.values()) + rmap.pop("_pad_count", 0)
+        rmap["_screen_count"] += rmap.pop("_device_count", 0)
         rmap["remote"] = f"Stock remote {rid}"
         maps.append(rmap)
     maps.sort(key=lambda r: -r["_screen_count"])
@@ -1912,6 +1973,9 @@ def sanitize_devices_json(devices_obj: Dict[str, Any]) -> Dict[str, Any]:
             clean_dev["mqttEnabled"] = True
             clean_dev["mqttTopic"] = d.get("mqttTopic") or "{base_topic}/button/{device}/{command}"
             clean_dev["mqttPulseMs"] = _int(d.get("mqttPulseMs"), 1000)
+        finish = _channel_finish_named(clean_dev["commands"], d.get("channelFinishCommand"))
+        if finish:
+            clean_dev["channelFinishCommand"] = finish
         inputs = clean_device_inputs(d.get("inputs"), clean_dev["commands"])
         if inputs:
             clean_dev["inputs"] = inputs

@@ -107,6 +107,7 @@ typedef enum {
     VIEW_PAGE_3,         /* g_current_view, which is VIEW_ACTIVITIES on all (ui_current_page()) */
     VIEW_PAGE_4,
     VIEW_APP,            /* the app of a remote plugin as a main page (remote_plugin_app.c) */
+    VIEW_DEVICE_NUMPAD,  /* number keys for the device in the browser, including while Off */
     VIEW_COUNT
 } ui_view_t;
 
@@ -186,7 +187,7 @@ typedef struct {
     uint8_t dev_idx;  /* index into g_rf_devices */
     uint8_t cmd_idx;  /* index into the device's commands on the Hub */
     uint16_t icon_id; /* stock id or custom id (0x8000 set) from RF_MSG_DEVICE_CMD_ICONS; 0 = none */
-    uint8_t flags;    /* RF_BTN_FLAG_ICON_ONLY | RF_BTN_FLAG_CONFIRM */
+    uint8_t flags;    /* RF_DEV_ROW_FLAGS */
     char name[23];
     uint8_t ui_state; /* RF_MSG_UI_STATE: RF_UI_STATE_*; RF_UI_STATE_UNKNOWN (0) draws nothing */
     uint8_t ui_level; /* 0..100, or RF_UI_LEVEL_NONE */

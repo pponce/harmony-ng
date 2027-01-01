@@ -1,5 +1,6 @@
 /* Stock configuration object, see hbus_config.h. */
 #define _GNU_SOURCE
+#include "channel_tuning.h"
 #include "hbus_config.h"
 #include "config_store.h"
 #include "sha256.h"
@@ -386,4 +387,33 @@ int hbus_channel_device_in(const cJSON *aroot, const cJSON *droot, const char *c
         return 0;
     }
     return 0;
+}
+
+int hbus_channel_prepare(const cJSON *acts, const cJSON *devs, const char *cur, const char *digits, hbus_channel_t *out) {
+    memset(out, 0, sizeof(*out));
+    if (!digits || !*digits || strlen(digits) >= sizeof(out->digits) || strspn(digits, "0123456789") != strlen(digits))
+        return 0;
+    if (!hbus_channel_device_in(acts, devs, cur, out->device, sizeof(out->device))) return 0;
+    const cJSON *dev;
+    cJSON_ArrayForEach(dev, list_of(devs, "devices")) {
+        char id[32];
+        id_of(dev, id, sizeof(id));
+        if (strcmp(out->device, id)) continue;
+        const char *finish = device_channel_finish(dev);
+        if (finish) snprintf(out->finish, sizeof(out->finish), "%s", finish);
+        snprintf(out->digits, sizeof(out->digits), "%s", digits);
+        return 1;
+    }
+    return 0;
+}
+
+/* Use the same list for the legacy-port access check and for transmission. */
+const char *hbus_channel_step(const hbus_channel_t *channel, size_t index, char digit[2]) {
+    size_t length = strlen(channel->digits);
+    if (index < length) {
+        digit[0] = channel->digits[index];
+        digit[1] = '\0';
+        return digit;
+    }
+    return length && index == length && channel->finish[0] ? channel->finish : NULL;
 }

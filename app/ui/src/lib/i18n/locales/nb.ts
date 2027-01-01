@@ -2414,6 +2414,10 @@ const nb: Catalog = {
     inter_key_hint: 'Mellom to forskjellige kommandoer til denne enheten.',
     hold_inter_key: 'Mellom gjentakelser (ms)',
     hold_inter_key_hint: 'Mellom to sendinger av samme kommando, som når en tast holdes inne.',
+    channel_finish: 'Etter kanalnummeret',
+    channel_finish_hint:
+      'Velg kommandoen som sendes etter siste siffer i et kanalvalg eller en ny favoritt.',
+    channel_default: 'Bruk standard',
     press_repeats: 'Rammer etter den første',
     press_repeats_hint: 'Hvor mange ekstra infrarøde rammer et trykk sender. 3 hvis ikke angitt.',
     repeat_per_hold: 'Ett steg per hold',

@@ -69,6 +69,9 @@ static bool go_back(void) {
             return home_page_index(ui_current_page()) > 0 && step_page(-1);
         case VIEW_APP:
             return step_page(-1);
+        case VIEW_DEVICE_NUMPAD:
+            g_current_view = VIEW_DEVICE_BROWSER;
+            return true;
         case VIEW_DEVICE_BROWSER:
             if (!device_browser_in_sub()) return step_page(-1);
             device_browser_back();

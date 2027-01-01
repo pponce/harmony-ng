@@ -2461,6 +2461,10 @@ const de: Catalog = {
     inter_key_hint: 'Zwischen zwei verschiedenen Befehlen an dieses Gerät.',
     hold_inter_key: 'Zwischen Wiederholungen (ms)',
     hold_inter_key_hint: 'Zwischen zwei Sendungen desselben Befehls, etwa bei gehaltener Taste.',
+    channel_finish: 'Nach der Kanaleingabe',
+    channel_finish_hint:
+      'Wähle den Befehl nach der letzten Ziffer einer Kanalwahl oder eines neuen Favoriten.',
+    channel_default: 'Standard verwenden',
     press_repeats: 'Rahmen nach dem ersten',
     press_repeats_hint: 'Wie viele Infrarotrahmen ein Druck zusätzlich sendet. Ohne Wert 3.',
     repeat_per_hold: 'Einmal pro Halten schalten',

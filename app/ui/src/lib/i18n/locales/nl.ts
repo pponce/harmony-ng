@@ -2445,6 +2445,10 @@ const nl: Catalog = {
     hold_inter_key: 'Tussen herhalingen (ms)',
     hold_inter_key_hint:
       'Tussen twee keer hetzelfde commando, zoals bij een ingedrukt gehouden toets.',
+    channel_finish: 'Na het invoeren van een kanaal',
+    channel_finish_hint:
+      'Kies de opdracht na het laatste cijfer van een kanaalkeuze of een nieuwe favoriet.',
+    channel_default: 'Standaard gebruiken',
     press_repeats: 'Frames na het eerste',
     press_repeats_hint: 'Hoeveel extra infraroodframes een druk stuurt. 3 als niets is ingesteld.',
     repeat_per_hold: 'Eén stap per vasthouden',

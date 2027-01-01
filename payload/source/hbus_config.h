@@ -30,6 +30,17 @@ int hbus_activity_devices(const cJSON *act, char ids[16][32]);
  * with a digit command, Home Assistant devices skipped (12.1). 1 with its id in out, else 0. */
 int hbus_channel_device_in(const cJSON *aroot, const cJSON *droot, const char *cur, char *out, size_t cap);
 
+/* One complete channel request. The configuration snapshots can be released
+ * before the first digit is queued. */
+typedef struct {
+    char device[32];
+    char digits[24];
+    char finish[128];
+} hbus_channel_t;
+
+int hbus_channel_prepare(const cJSON *acts, const cJSON *devs, const char *cur, const char *digits, hbus_channel_t *out);
+const char *hbus_channel_step(const hbus_channel_t *channel, size_t index, char digit[2]);
+
 /* The configuration object (activity, device, global, content, sequence). remote_id is the
  * activeRemoteId; version the inventory version for global.timeStampHash. */
 cJSON *hbus_build_config(const char *remote_id, const char *inventory_version);

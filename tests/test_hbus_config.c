@@ -198,6 +198,27 @@ int main(int argc, char **argv) {
         cJSON_Delete(acts);
     }
 
+    /* Completed numbers get exactly one final command. A single key is not a channel. */
+    {
+        cJSON *acts = cJSON_Parse("[{\"id\":\"9\",\"deviceIds\":[\"8\"]}]");
+        cJSON *devs = cJSON_Parse("[{\"id\":\"8\",\"commands\":[\"0\",\"1\",{\"name\":\"Select\"}],"
+                                  "\"channelFinishCommand\":\"select\"}]");
+        hbus_channel_t p;
+        char d[2];
+        CHECK(hbus_channel_prepare(acts, devs, "9", "001", &p) && !strcmp(p.device, "8"), "prepare channel");
+        CHECK(!strcmp(hbus_channel_step(&p, 0, d), "0") && !strcmp(hbus_channel_step(&p, 1, d), "0") &&
+              !strcmp(hbus_channel_step(&p, 2, d), "1") && !strcmp(hbus_channel_step(&p, 3, d), "Select") &&
+              !hbus_channel_step(&p, 4, d), "leading zeroes, one Select at the end");
+        cJSON *device = cJSON_GetArrayItem(devs, 0);
+        cJSON_DeleteItemFromObjectCaseSensitive(device, "channelFinishCommand");
+        CHECK(hbus_channel_prepare(acts, devs, "9", "1", &p) && !hbus_channel_step(&p, 1, d), "digits alone by default");
+        cJSON_AddStringToObject(device, "channelFinishCommand", "Gone");
+        CHECK(hbus_channel_prepare(acts, devs, "9", "1", &p) && !p.finish[0], "deleted command is not sent");
+        CHECK(!hbus_channel_prepare(acts, devs, "9", "123456789012345678901234", &p), "no truncated channel");
+        cJSON_Delete(acts);
+        cJSON_Delete(devs);
+    }
+
     /* the devices of an activity: those of the steps in both branches of an If step (4.6c), also of one in
      * another, but not a device that only a condition names */
     {

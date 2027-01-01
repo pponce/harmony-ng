@@ -2385,6 +2385,10 @@ const en = {
     inter_key_hint: 'Between two different commands to this device.',
     hold_inter_key: 'Between repeats (ms)',
     hold_inter_key_hint: 'Between two sends of the same command, as when a key is held.',
+    channel_finish: 'After entering a channel',
+    channel_finish_hint:
+      'Choose a command to send after the last digit of a channel request or a new favorite.',
+    channel_default: 'Use default',
     press_repeats: 'Frames after the first',
     press_repeats_hint: 'How many more infrared frames a press sends. 3 unless set.',
     repeat_per_hold: 'Step once per hold',

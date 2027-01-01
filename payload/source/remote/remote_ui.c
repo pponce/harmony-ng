@@ -427,7 +427,7 @@ static void render_footer_title(const header_layout_t *l) {
     if (g_current_view == VIEW_DEVICES) {
         const rf_activity_t *act = rf_activity_by_id(g_active_activity_id); /* one the list leaves out too */
         if (act) snprintf(title,sizeof(title),"%s",act->name);
-    } else if (g_current_view == VIEW_NUMPAD) snprintf(title,sizeof(title),"123");
+    } else if (g_current_view == VIEW_NUMPAD || g_current_view == VIEW_DEVICE_NUMPAD) snprintf(title,sizeof(title),"123");
     else if (g_current_view == VIEW_DEVICE_BROWSER) snprintf(title,sizeof(title),"%s",tr(STR_DEVICES));
     else if (g_current_view == VIEW_GESTURES) snprintf(title,sizeof(title),"%s",tr(STR_ORIGINAL_GESTURE_PAGE));
     else if (g_current_view == VIEW_FAVORITES) snprintf(title,sizeof(title),"%s",tr(STR_FAVORITES));
@@ -455,7 +455,7 @@ void stock_go_home(void) {
 bool ui_footer_visible(void) {
     return g_theme.footer_navigation &&
         (g_current_view == VIEW_ACTIVITIES || g_current_view == VIEW_DEVICES ||
-         g_current_view == VIEW_NUMPAD || g_current_view == VIEW_DEVICE_BROWSER);
+         g_current_view == VIEW_NUMPAD || g_current_view == VIEW_DEVICE_BROWSER || g_current_view == VIEW_DEVICE_NUMPAD);
 }
 
 void render_stock_footer(void) {
@@ -891,6 +891,7 @@ static const char *page_title(ui_view_t page) {
         case VIEW_ACTIVITIES:
         case VIEW_PAGE_2: case VIEW_PAGE_3: case VIEW_PAGE_4: return home_title(page);
         case VIEW_APP:            return app_page_name();
+        case VIEW_DEVICE_NUMPAD:  return tr(STR_NUMPAD);
         case VIEW_DEVICE_BROWSER: return tr(STR_DEVICES);
         case VIEW_SETTINGS:       return tr(STR_SETTINGS);
         case VIEW_DEVICES:
@@ -1332,7 +1333,10 @@ void render_adjacent_page(ui_view_t page) {
         case VIEW_GESTURES:       render_gestures_screen(); break;
         case VIEW_NUMPAD:         render_numpad_screen(); break;
         case VIEW_FAVORITES:      render_favorites_screen(); break;
-        case VIEW_DEVICE_BROWSER: render_device_parent(); break;
+        case VIEW_DEVICE_BROWSER:
+            if (g_current_view == VIEW_DEVICE_NUMPAD) render_device_browser_view();
+            else render_device_parent();
+            break;
         case VIEW_SETTINGS:
             if (g_current_view == VIEW_SETTINGS) render_settings_parent();
             else render_settings_categories();
@@ -1399,6 +1403,7 @@ void render_frame(void) {
             case VIEW_PAIRING:    render_pairing_screen();    break;
             case VIEW_NOT_PAIRED: render_not_paired_screen(); break;
             case VIEW_DEVICE_BROWSER: render_device_browser_view(); break;
+            case VIEW_DEVICE_NUMPAD:
             case VIEW_NUMPAD:     render_numpad_screen();     break;
             case VIEW_FAVORITES:  render_favorites_screen();  break;
             case VIEW_GESTURES:   render_gestures_screen();   break;
@@ -1476,7 +1481,7 @@ void render_frame(void) {
 
 /* What the frame shows, for the frame timing log */
 static const char *screen_name(void) {
-    static const char *views[VIEW_COUNT] = { "activities", "activity", "settings", "pairing", "not-paired", "devices", "numpad", "favorites", "gestures", "activities", "activities", "activities", "app-page" };
+    static const char *views[VIEW_COUNT] = { "activities", "activity", "settings", "pairing", "not-paired", "devices", "numpad", "favorites", "gestures", "activities", "activities", "activities", "app-page", "device-numpad" };
     static char name[32];
     if (g_is_ota_updating) return "ota";
     if (g_is_syncing_config) return "sync";

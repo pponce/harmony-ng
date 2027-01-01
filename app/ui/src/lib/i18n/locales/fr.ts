@@ -2458,6 +2458,10 @@ const fr: Catalog = {
     hold_inter_key: 'Entre deux répétitions (ms)',
     hold_inter_key_hint:
       'Entre deux envois de la même commande, comme lorsqu’une touche est maintenue.',
+    channel_finish: 'Après la saisie de la chaîne',
+    channel_finish_hint:
+      'Choisissez la commande à envoyer après le dernier chiffre de la chaîne ou d’un nouveau favori.',
+    channel_default: 'Par défaut',
     press_repeats: 'Trames après la première',
     press_repeats_hint:
       'Combien de trames infrarouges un appui envoie en plus. 3 si rien n’est réglé.',

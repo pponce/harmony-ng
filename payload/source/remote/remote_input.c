@@ -192,7 +192,7 @@ void remote_key_up(uint16_t rf_code) {
 }
 
 void remote_key_tap(uint16_t rf_code) {
-    const activity_trigger_btn_t *trig = remote_key_trigger(rf_code);
+    const activity_trigger_btn_t *trig = g_current_view == VIEW_DEVICE_NUMPAD ? NULL : remote_key_trigger(rf_code);
     if (trig) {
         remote_key_trigger_press(trig, rf_code);
         return;
@@ -687,7 +687,7 @@ void handle_screen_touch_tap(int x, int y) {
             }
         }
         return;
-    } else if (g_current_view == VIEW_NUMPAD) {
+    } else if (g_current_view == VIEW_NUMPAD || g_current_view == VIEW_DEVICE_NUMPAD) {
         int key = numpad_key_at(x, y);
         if (key >= 0) {
             remote_haptic_tap();
@@ -903,7 +903,7 @@ static void nav_step(int code) {
             } else if (g_current_view == VIEW_DEVICE_BROWSER) {
                 device_browser_move(-1);
                 list_scroll_reveal(get_monotonic_ms());
-            } else if (g_current_view == VIEW_NUMPAD) {
+            } else if (g_current_view == VIEW_NUMPAD || g_current_view == VIEW_DEVICE_NUMPAD) {
                 do { g_numpad_sel = (g_numpad_sel + NUMPAD_KEYS - 1) % NUMPAD_KEYS; }
                 while(g_theme.telephone_keypad && (g_numpad_sel==9 || g_numpad_sel==11));
             } else if (g_current_view == VIEW_FAVORITES) {
@@ -937,7 +937,7 @@ static void nav_step(int code) {
             } else if (g_current_view == VIEW_DEVICE_BROWSER) {
                 device_browser_move(1);
                 list_scroll_reveal(get_monotonic_ms());
-            } else if (g_current_view == VIEW_NUMPAD) {
+            } else if (g_current_view == VIEW_NUMPAD || g_current_view == VIEW_DEVICE_NUMPAD) {
                 do { g_numpad_sel = (g_numpad_sel + 1) % NUMPAD_KEYS; }
                 while(g_theme.telephone_keypad && (g_numpad_sel==9 || g_numpad_sel==11));
             } else if (g_current_view == VIEW_FAVORITES) {
@@ -1015,6 +1015,8 @@ static void nav_step(int code) {
                 }
             } else if (g_current_view == VIEW_FAVORITES) {
                 if (!numpad_open()) g_current_view = VIEW_DEVICES;
+            } else if (g_current_view == VIEW_DEVICE_NUMPAD) {
+                ui_go_back();
             } else if (g_current_view == VIEW_NUMPAD || g_current_view == VIEW_GESTURES) {
                 /* the gesture screen is pulled up from the activity's commands: back down to them */
                 g_current_view = VIEW_DEVICES;
@@ -1157,7 +1159,7 @@ static void nav_step(int code) {
             } else if (g_current_view == VIEW_DEVICES) {
                 execute_active_dev_cmd(g_selected_device_cmd);
                 render_screen();
-            } else if (g_current_view == VIEW_NUMPAD) {
+            } else if (g_current_view == VIEW_NUMPAD || g_current_view == VIEW_DEVICE_NUMPAD) {
                 numpad_press(g_numpad_sel);
                 render_screen();
             } else if (g_current_view == VIEW_FAVORITES) {

@@ -2423,6 +2423,10 @@ const es: Catalog = {
     inter_key_hint: 'Entre dos comandos distintos a este dispositivo.',
     hold_inter_key: 'Entre repeticiones (ms)',
     hold_inter_key_hint: 'Entre dos envíos del mismo comando, como al mantener una tecla.',
+    channel_finish: 'Después de introducir el canal',
+    channel_finish_hint:
+      'Elige el comando que se envía tras el último dígito de un canal o de un nuevo favorito.',
+    channel_default: 'Usar valor predeterminado',
     press_repeats: 'Tramas tras la primera',
     press_repeats_hint: 'Cuántas tramas infrarrojas más envía una pulsación. 3 si no se ajusta.',
     repeat_per_hold: 'Un paso por pulsación mantenida',

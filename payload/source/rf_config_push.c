@@ -570,6 +570,9 @@ static void dev_icons_add(dev_icons_t *s, int c, const cJSON *item, int from_sbt
     uint8_t flags = 0;
     if (icon && !icon[0]) icon = NULL;
     if (from_sbtns && cJSON_IsObject(item)) {
+        const char *action = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(item, "action"));
+        const char *page = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(item, "page"));
+        if (action && !strcmp(action, "open_page") && page && !strcmp(page, "numpad")) flags |= RF_DEV_FLAG_NUMPAD;
         if (!icon) icon = find_entry_cmd_icon(item, dev_id, s->dev_root);
         if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(item, "iconOnly"))) flags |= RF_BTN_FLAG_ICON_ONLY;
         if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(item, "confirm"))) flags |= RF_BTN_FLAG_CONFIRM;

@@ -190,7 +190,13 @@ export function widthOf(button: ScreenButton): ScreenButtonWidth {
  * (`dispatch_screen_stage()` in rf_keymap.c: an activity, Off, help, a layer...); the editor
  * offers none of those, and `kept` leaves such an action as stored.
  */
-export type ScreenButtonAction = 'command' | 'sleep_timer' | 'sequence' | 'open_app' | 'kept';
+export type ScreenButtonAction =
+  | 'command'
+  | 'sleep_timer'
+  | 'sequence'
+  | 'open_app'
+  | 'device_numpad'
+  | 'kept';
 
 /** The fields of the button editor. */
 export interface ScreenButtonForm {
@@ -236,22 +242,21 @@ export function screenButtonForm(
   devices: readonly Device[],
   deviceId: string,
   allowOpenApp = false,
+  onDevice = false,
 ): ScreenButtonForm {
   // The Hub reads `targetDevice` when a button has no `deviceId` (rf_keymap.c).
   const target = button.deviceId ?? button.targetDevice ?? deviceId;
   const device = deviceById(devices, target);
   const index = button.command ? commandIndex(commandsOf(device), button) : firstOffered(device);
+  let action: ScreenButtonAction = 'command';
+  if (onDevice && button.action === 'open_page' && button.page === 'numpad') action = 'device_numpad';
+  else if (keepsAction(button, allowOpenApp)) action = 'kept';
+  else if (isSleepTimer(button)) action = 'sleep_timer';
+  else if (isSequenceButton(button)) action = 'sequence';
+  else if (allowOpenApp && isOpenAppButton(button)) action = 'open_app';
   return {
     label: button.label ?? '',
-    action: keepsAction(button, allowOpenApp)
-      ? 'kept'
-      : isSleepTimer(button)
-        ? 'sleep_timer'
-        : isSequenceButton(button)
-          ? 'sequence'
-          : allowOpenApp && isOpenAppButton(button)
-            ? 'open_app'
-            : 'command',
+    action,
     deviceId: target,
     commandIndex: index >= 0 ? String(index) : '',
     value: button.command
@@ -279,6 +284,7 @@ const TARGET_FIELDS = [
   'sequenceId',
   'minutes',
   'app',
+  'page',
   'value',
   'by',
   'activityId',
@@ -329,6 +335,11 @@ export function screenButtonFromForm(
     next.type = 'open_app';
     next.app = form.app;
     name = appLabel || form.app;
+  } else if (form.action === 'device_numpad') {
+    if (!pageDeviceId) return null;
+    next.action = 'open_page';
+    next.page = 'numpad';
+    name = '123';
   } else if (form.action === 'command') {
     const commands = commandsOf(deviceById(devices, form.deviceId));
     const index = Number(form.commandIndex);

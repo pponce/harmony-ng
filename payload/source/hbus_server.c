@@ -80,9 +80,9 @@ static int g_settings_pending;
 static pthread_mutex_t g_settings_lock = PTHREAD_MUTEX_INITIALIZER;
 
 /* changeChannel digits in flight */
-static char g_chan_device[32] = "";
-static char g_chan_digits[24] = "";
-static int g_chan_idx;
+static hbus_channel_t g_chan;
+static size_t g_chan_idx;
+static int g_chan_failed;
 static uint64_t g_chan_next_ms;
 
 static uint64_t now_ms(void) {
@@ -435,6 +435,7 @@ static void hbus_send_run(void *arg, int cancelled) {
     hbus_send_t *w = (hbus_send_t *)arg;
     cJSON *r = cancelled ? NULL : hbus_send(w);
     if (w->fd < 0) {
+        if (cancelled || r) __atomic_store_n(&g_chan_failed, 1, __ATOMIC_RELEASE);
         __atomic_store_n(&g_chan_sending, 0, __ATOMIC_RELEASE);
     } else if (r) {
         char *txt = cJSON_PrintUnformatted(r);
@@ -497,13 +498,13 @@ static cJSON *cmd_holdaction(int cfd, const char *cmd, const cJSON *id, const cJ
 }
 
 
-static int channel_device(char *out, size_t cap) {
+static int channel_prepare(const char *digits, hbus_channel_t *out) {
     const char *cur = orch_get_current_activity();
     if (!cur || !cur[0] || strcmp(cur, ORCH_POWEROFF_ID) == 0) return 0;
     cfg_snap_t *asnap = NULL, *dsnap = NULL;
     const cJSON *aroot = config_store_activities_acquire(&asnap);
     const cJSON *droot = config_store_devices_acquire(&dsnap);
-    int found = hbus_channel_device_in(aroot, droot, cur, out, cap);
+    int found = hbus_channel_prepare(aroot, droot, cur, digits, out);
     config_store_release(&asnap);
     config_store_release(&dsnap);
     return found;
@@ -516,21 +517,21 @@ static cJSON *cmd_changechannel(const char *cmd, const cJSON *id, const cJSON *p
     for (const char *p = channel; *p; p++) {
         if (*p < '0' || *p > '9') return reply(cmd, id, 500, "Bad channel", NULL);
     }
-    if (g_chan_digits[g_chan_idx]) return reply(cmd, id, 500, "Busy", NULL);
-    char dev[32];
-    if (!channel_device(dev, sizeof(dev))) return reply(cmd, id, 500, "No channel device", NULL);
-    /* this port has no authentication: a digit that is a Home Assistant command (a Combined
-     * channel device's "ha" command) refuses the whole channel at once, nothing sent (12.1) */
-    for (const char *p = channel; *p; p++) {
-        char digit[2] = { *p, '\0' };
-        if (hw_device_command_never_ir(dev, 0, NULL, digit, NULL, NULL)) {
-            HUB_LOG_INFO("HBUS: changeChannel %s refused: digit %s of device %s is a Home Assistant command",
-                         channel, digit, dev);
+    if (strlen(channel) >= sizeof(g_chan.digits)) return reply(cmd, id, 500, "Bad channel", NULL);
+    if (g_chan.digits[0] || __atomic_load_n(&g_chan_sending, __ATOMIC_ACQUIRE)) return reply(cmd, id, 500, "Busy", NULL);
+    hbus_channel_t plan;
+    if (!channel_prepare(channel, &plan)) return reply(cmd, id, 500, "No channel device", NULL);
+    /* Refuse a restricted command, including the optional final tap, before sending any digits. */
+    char digit[2];
+    const char *step;
+    for (size_t i = 0; (step = hbus_channel_step(&plan, i, digit)); i++) {
+        if (hw_device_command_never_ir(plan.device, 0, NULL, step, NULL, NULL)) {
+            HUB_LOG_INFO("HBUS: changeChannel refused: device %s has a restricted channel command", plan.device);
             return reply(cmd, id, 403, HW_ERR_HA_LEGACY_TEXT, NULL);
         }
     }
-    snprintf(g_chan_device, sizeof(g_chan_device), "%s", dev);
-    snprintf(g_chan_digits, sizeof(g_chan_digits), "%s", channel);
+    __atomic_store_n(&g_chan_failed, 0, __ATOMIC_RELEASE);
+    g_chan = plan;
     g_chan_idx = 0;
     g_chan_next_ms = now_ms();
     return reply(cmd, id, 200, "OK", NULL);
@@ -701,6 +702,30 @@ void hbus_event_sink(const hub_event_t *ev, void *user) {
 
 static void apply_pending_settings(void);
 
+static void channel_tick(void) {
+    static int sending; /* the gap after a digit starts when it is out */
+    if (__atomic_load_n(&g_chan_sending, __ATOMIC_ACQUIRE)) {
+        sending = 1;
+    } else if (sending) {
+        sending = 0;
+        g_chan_next_ms = now_ms() + HBUS_CHANNEL_GAP_MS;
+    }
+    if (!sending && g_chan.digits[0] && now_ms() >= g_chan_next_ms) {
+        char digit[2];
+        const char *step = hbus_channel_step(&g_chan, g_chan_idx, digit);
+        if (!step || __atomic_load_n(&g_chan_failed, __ATOMIC_ACQUIRE)) {
+            g_chan.digits[0] = '\0';
+            return;
+        }
+        cJSON *error = hbus_send_submit(-1, NULL, g_chan.device, step, HW_BTN_ACTION_TAP);
+        sending = __atomic_load_n(&g_chan_sending, __ATOMIC_ACQUIRE);
+        g_chan_idx++;
+        g_chan_next_ms = now_ms() + HBUS_CHANNEL_GAP_MS;
+        if (error || !hbus_channel_step(&g_chan, g_chan_idx, digit)) g_chan.digits[0] = '\0';
+        cJSON_Delete(error);
+    }
+}
+
 void hbus_tick(void) {
     apply_pending_settings();
     pending_drop_stale();
@@ -716,24 +741,7 @@ void hbus_tick(void) {
         current_numeric(cur, sizeof(cur));
         send_json(fds[i], notify(NOTIFY_DIGEST, hbus_digest(cur, current_status())));
     }
-    static int sending; /* the gap after a digit starts when it is out */
-    if (__atomic_load_n(&g_chan_sending, __ATOMIC_ACQUIRE)) {
-        sending = 1;
-    } else if (sending) {
-        sending = 0;
-        g_chan_next_ms = now_ms() + HBUS_CHANNEL_GAP_MS;
-    }
-    if (!sending && g_chan_digits[g_chan_idx] && now_ms() >= g_chan_next_ms) {
-        char digit[2] = { g_chan_digits[g_chan_idx], '\0' };
-        cJSON_Delete(hbus_send_submit(-1, NULL, g_chan_device, digit, HW_BTN_ACTION_TAP));
-        sending = __atomic_load_n(&g_chan_sending, __ATOMIC_ACQUIRE);
-        g_chan_idx++;
-        g_chan_next_ms = now_ms() + HBUS_CHANNEL_GAP_MS;
-        if (!g_chan_digits[g_chan_idx]) {
-            g_chan_digits[0] = '\0';
-            g_chan_idx = 0;
-        }
-    }
+    channel_tick();
 }
 
 /* ------------------------------------------------------------------------------------------ */

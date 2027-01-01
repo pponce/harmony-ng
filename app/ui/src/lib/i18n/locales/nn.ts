@@ -2420,6 +2420,10 @@ const nn: Catalog = {
     inter_key_hint: 'Mellom to ulike kommandoar til denne eininga.',
     hold_inter_key: 'Mellom gjentakingar (ms)',
     hold_inter_key_hint: 'Mellom to sendingar av same kommando, som når ein tast blir halden inne.',
+    channel_finish: 'Etter kanalnummeret',
+    channel_finish_hint:
+      'Vel kommandoen som blir send etter siste siffer i eit kanalval eller ein ny favoritt.',
+    channel_default: 'Bruk standard',
     press_repeats: 'Rammer etter den første',
     press_repeats_hint:
       'Kor mange ekstra infraraude rammer eit trykk sender. 3 viss ikkje oppgitt.',

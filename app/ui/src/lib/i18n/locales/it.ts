@@ -2423,6 +2423,10 @@ const it: Catalog = {
     hold_inter_key: 'Tra ripetizioni (ms)',
     hold_inter_key_hint:
       'Tra due invii dello stesso comando, come quando un tasto è tenuto premuto.',
+    channel_finish: 'Dopo il numero del canale',
+    channel_finish_hint:
+      'Scegli il comando da inviare dopo l’ultima cifra di un canale o di un nuovo preferito.',
+    channel_default: 'Usa predefinito',
     press_repeats: 'Trame dopo la prima',
     press_repeats_hint: 'Quante trame infrarosse in più invia una pressione. 3 se non impostato.',
     repeat_per_hold: 'Un passo per pressione prolungata',

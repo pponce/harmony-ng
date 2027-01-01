@@ -422,6 +422,10 @@ Sent only to remotes reporting `RF_CAP9_DEVICE_ICONS` (`0x01` in `VERSION_REPORT
 - `payload[2]`: count `n` (`1..7`); the remote ACKs and ignores a frame with `0` or more than 7
 - `payload[3 + 3k .. 5 + 3k]`: entry `k`: `icon_id` little endian (stock id, or custom id with `0x8000` as in `0x32`), `flags` (`RF_BTN_FLAG_ICON_ONLY` `0x04`, `RF_BTN_FLAG_CONFIRM` `0x08`).
 
+For a device page shortcut the flags byte also carries RF_DEV_FLAG_NUMPAD (0x40).
+The touchscreen opens the page's number pad locally and sends key events with the device
+ID in the device browser context. Receivers ignore unknown flag bits.
+
 An entry's icon is its own `icon`, else the `icon` of the command it sends (the device and command it names, else the page's device; `commandId` before `command`). Not counted as a config chunk (`CONFIG_END` total unchanged). A `0x12` for an entry clears its stored `icon_id` and `flags`. The remote keeps them in its config file as `devices[].command_icons`, a list of `[cmd_idx, icon_id, flags]`.
 
 #### `RF_MSG_RECEIVER_INFO` (`0x49`, Hub -> Remote, ACK'd)

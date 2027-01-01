@@ -573,7 +573,8 @@ void rf_send_button_event(uint16_t key_code, int value) {
     strncpy((char *)&payload[3], short_name, 16);
 
     const char *dev_ctx = "";
-    if (g_current_view == VIEW_DEVICE_BROWSER && g_browse_dev >= 0 && g_browse_dev < g_rf_device_count) {
+    if ((g_current_view == VIEW_DEVICE_BROWSER || g_current_view == VIEW_DEVICE_NUMPAD) &&
+        g_browse_dev >= 0 && g_browse_dev < g_rf_device_count) {
         dev_ctx = g_rf_devices[g_browse_dev].id;
         strncpy((char *)&payload[20], dev_ctx, 5);
     }

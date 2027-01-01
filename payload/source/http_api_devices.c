@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include "channel_tuning.h"
 #include "harmony_limits.h"
 #include "http_api_devices.h"
 #include "remote_lists.h"
@@ -250,7 +251,7 @@ static void populate_plugin_cfg_defaults(cJSON *cur_cfg, const cJSON *dev_def) {
 static int device_key_reserved(const char *key) {
     static const char *const reserved_dev_keys[] = {
         "id", "deviceId", "name", "type", "manufacturer", "model", "icon", "plugin", "config",
-        "commands", "controlPort", "interDeviceDelay", "interKeyDelay", "holdInterKeyDelay",
+        "commands", "controlPort", "interDeviceDelay", "interKeyDelay", "holdInterKeyDelay", "channelFinishCommand",
         "defaultInterDeviceDelay", "powerOnDelay", "pressMinRepeats", "repeatPerHold", "keepUntilOff", "isPowerAlwaysOn", "mqttEnabled", "mqttTopic", "mqttPulseMs",
         "bdaddr", "btHost", "btAutoReconnect", "btReconnectDurationSec", "btReconnectDelaySec",
         "btTriggerDeviceId", "btTriggerCommandName", "btVendorId", "btProductId", "btName", "btAdapter", "btKeyHoldMs", "btKeepBond",
@@ -3036,6 +3037,21 @@ int http_api_devices_handle(int client_fd, const char *method, const char *clean
                             cJSON_Delete(dev_def);
                         }
                     }
+                }
+
+                /* Apply after the command list, so a single save can set both. */
+                const cJSON *finish = cJSON_GetObjectItemCaseSensitive(p, "channelFinishCommand");
+                if (finish && !bad_msg[0]) {
+                    const char *name = cJSON_GetStringValue(finish);
+                    const char *canonical = channel_finish_named(cJSON_GetObjectItemCaseSensitive(found_dev, "commands"), name);
+                    if (!cJSON_IsNull(finish) && (!name || (*name && !canonical))) {
+                        snprintf(bad_msg, sizeof(bad_msg), "channelFinishCommand must name a command on this device");
+                    } else {
+                        cJSON_DeleteItemFromObjectCaseSensitive(found_dev, "channelFinishCommand");
+                        if (canonical) cJSON_AddStringToObject(found_dev, "channelFinishCommand", canonical);
+                    }
+                } else if (!finish && j_cmds && !device_channel_finish(found_dev)) {
+                    cJSON_DeleteItemFromObjectCaseSensitive(found_dev, "channelFinishCommand");
                 }
 
                 /* inputSwitching must be updated before inputs so entries without a command can validate against it */

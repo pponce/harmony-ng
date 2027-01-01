@@ -137,8 +137,9 @@
           ?.id ?? '',
       ),
   );
-  const commands = $derived(commandsOf(deviceById(devices, chosen)));
-  const keys = $derived(channelKeys(commands));
+  const channelDevice = $derived(deviceById(devices, chosen));
+  const commands = $derived(commandsOf(channelDevice));
+  const keys = $derived(channelKeys(commands, channelDevice?.channelFinishCommand));
   // Enter goes after the digits when the device has it, unless turned off.
   const enter = $derived(keys.enter !== null && (sendEnter ?? true));
   const replace = $derived(mode === 'replace');

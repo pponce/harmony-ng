@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include "channel_tuning.h"
 #include "harmony_limits.h"
 #include "json_number.h"
 #include "rf_keymap.h"
@@ -1168,6 +1169,8 @@ static bool lookup_device_cache_cmd(const char *dev_id, const char *button_name,
                         break;
                     }
                 }
+                /* Explicit key assignments and a real NumberEnter take precedence. */
+                if (!matched_cmd && !strcasecmp(button_name, "NumberEnter")) matched_cmd = device_channel_finish(d);
                 if (!matched_cmd) matched_cmd = rf_alias_command(cmds, button_name);
                 break;
             }

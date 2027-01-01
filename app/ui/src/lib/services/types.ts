@@ -1051,6 +1051,8 @@ export interface Device {
   holdInterKeyDelay?: number;
   defaultInterDeviceDelay?: number;
   powerOnDelay?: number;
+  /** Optional command after a complete channel number. */
+  channelFinishCommand?: string;
   pressMinRepeats?: number;
   /** A held infrared key steps once per hold of the remote instead of streaming (docs/API.md 3.2). */
   repeatPerHold?: boolean;
