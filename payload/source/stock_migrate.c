@@ -1702,7 +1702,8 @@ static void convert_button_map(const cJSON *bm, struct remotes *remotes, struct 
             put_str(s->entry, "action", "open_page");
             put_str(s->entry, "page", "numpad");
             const char *label = jstr(b, "TextOnRemote");
-            copy_label(s->label, sizeof(s->label), label[0] ? label : "123", DEVICE_LABEL_MAX);
+            if (label[0]) copy_label(s->label, sizeof(s->label), label, DEVICE_LABEL_MAX);
+            else snprintf(s->label, sizeof(s->label), "123");
             continue;
         }
         enum drop_reason drop[3];

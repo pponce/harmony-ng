@@ -526,7 +526,13 @@ static cJSON *cmd_changechannel(const char *cmd, const cJSON *id, const cJSON *p
     const char *step;
     for (size_t i = 0; (step = hbus_channel_step(&plan, i, digit)); i++) {
         if (hw_device_command_never_ir(plan.device, 0, NULL, step, NULL, NULL)) {
-            HUB_LOG_INFO("HBUS: changeChannel refused: device %s has a restricted channel command", plan.device);
+            if (i < strlen(plan.digits)) {
+                HUB_LOG_INFO("HBUS: changeChannel %s refused: digit %s of device %s is a Home Assistant command",
+                             channel, step, plan.device);
+            } else {
+                HUB_LOG_INFO("HBUS: changeChannel %s refused: finish command of device %s is a Home Assistant command",
+                             channel, plan.device);
+            }
             return reply(cmd, id, 403, HW_ERR_HA_LEGACY_TEXT, NULL);
         }
     }

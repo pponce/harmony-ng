@@ -191,12 +191,7 @@ export function widthOf(button: ScreenButton): ScreenButtonWidth {
  * offers none of those, and `kept` leaves such an action as stored.
  */
 export type ScreenButtonAction =
-  | 'command'
-  | 'sleep_timer'
-  | 'sequence'
-  | 'open_app'
-  | 'device_numpad'
-  | 'kept';
+  'command' | 'sleep_timer' | 'sequence' | 'open_app' | 'device_numpad' | 'kept';
 
 /** The fields of the button editor. */
 export interface ScreenButtonForm {
