@@ -110,6 +110,15 @@ const stored: Activity = {
 };
 
 describe('a draft of a stored activity', () => {
+  it('keeps power rules with their device and can clear the last rule', () => {
+    const powerRules = [{ deviceId: '3', offOrder: 2, waitMs: 1000 }];
+    const draft = draftFromActivity({ ...stored, powerRules });
+    draft.deviceIds.reverse();
+    expect(saveRequest(draft)).toMatchObject({ powerRules });
+    draft.deviceIds = ['1'];
+    expect(saveRequest(draft)).toMatchObject({ powerRules: [] });
+  });
+
   it('saves back every field it came with, the old text steps as the Hub reads them', () => {
     expect(saveRequest(draftFromActivity(stored))).toEqual({
       id: '7',

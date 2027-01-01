@@ -41,6 +41,7 @@ export interface ActivityDraft {
   page: string;
   /** The participating devices in power-on order: the Hub powers them on in this order. */
   deviceIds: string[];
+  powerRules?: Activity['powerRules'];
   /** Optional media device override (`''` automatic, `'none'` off, else device id). */
   mediaDevice: string;
   readonly mediaDeviceInitial?: string;
@@ -54,8 +55,18 @@ export const MAX_ORDER = 99;
 export const DEFAULT_ICON = 'watchtv.png';
 
 export function draftFromActivity(activity: Activity): ActivityDraft {
-  const { id, name, icon, order, deviceIds, mediaDevice, startSequence, stopSequence, ...rest } =
-    activity;
+  const {
+    id,
+    name,
+    icon,
+    order,
+    deviceIds,
+    powerRules,
+    mediaDevice,
+    startSequence,
+    stopSequence,
+    ...rest
+  } = activity;
   const md = typeof mediaDevice === 'string' ? mediaDevice : '';
   return {
     id,
@@ -65,6 +76,7 @@ export function draftFromActivity(activity: Activity): ActivityDraft {
     page: typeof rest.page === 'string' ? rest.page : '',
     // A device listed twice (a hand-edited file) is powered on once, at its first place.
     deviceIds: [...new Set(deviceIds ?? [])],
+    ...(powerRules ? { powerRules: powerRules.map((rule) => ({ ...rule })) } : {}),
     mediaDevice: md,
     ...(md ? { mediaDeviceInitial: md } : {}),
     startSequence: readSequence(startSequence),
@@ -165,6 +177,9 @@ export function saveRequest(draft: ActivityDraft): ActivitySaveRequest {
     icon: draft.icon,
     order: draft.order,
     deviceIds: draft.deviceIds,
+    ...(draft.powerRules
+      ? { powerRules: draft.powerRules.filter((rule) => draft.deviceIds.includes(rule.deviceId)) }
+      : {}),
     ...(includeMedia ? { mediaDevice: draft.mediaDevice } : {}),
     startSequence: draft.startSequence,
     stopSequence: draft.stopSequence,

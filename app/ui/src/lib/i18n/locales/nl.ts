@@ -2414,6 +2414,9 @@ const nl: Catalog = {
     always_on: 'Altijd aan laten',
     always_on_detail:
       'De Hub zet het nooit aan of uit bij het starten en stoppen van activiteiten.',
+    keep_until_off: 'Aan laten tot alles wordt uitgeschakeld',
+    keep_until_off_detail:
+      'Na het eerste gebruik blijft dit apparaat aan bij het wisselen van activiteit totdat je alles uitschakelt.',
     power_on_delay: 'Opwarmtijd (ms)',
     power_on_delay_hint:
       'Hoe lang de Hub na het aanzetten wacht voordat hij de volgende commando’s stuurt.',
@@ -2442,6 +2445,10 @@ const nl: Catalog = {
     hold_inter_key: 'Tussen herhalingen (ms)',
     hold_inter_key_hint:
       'Tussen twee keer hetzelfde commando, zoals bij een ingedrukt gehouden toets.',
+    channel_finish: 'Na het invoeren van een kanaal',
+    channel_finish_hint:
+      'Kies de opdracht na het laatste cijfer van een kanaalkeuze of een nieuwe favoriet.',
+    channel_default: 'Standaard gebruiken',
     press_repeats: 'Frames na het eerste',
     press_repeats_hint: 'Hoeveel extra infraroodframes een druk stuurt. 3 als niets is ingesteld.',
     repeat_per_hold: 'Eén stap per vasthouden',
@@ -2675,6 +2682,12 @@ const nl: Catalog = {
     pages_used: 'Gebruikte pagina’s',
     more_icons: 'Meer pictogrammen',
     icon: 'Pictogram',
+    power_timing: 'Aan en uit voor {name}',
+    power_wait: 'Extra wachttijd bij opstarten (ms)',
+    power_wait_hint:
+      'Wacht nadat dit apparaat is gestart. De wachttijd vervalt als het al in gebruik was.',
+    off_order: 'Uitschakelvolgorde',
+    off_order_hint: 'Lagere getallen eerst. Met 0 volgt het apparaat de inschakelvolgorde.',
     power_order: 'Inschakelvolgorde',
     no_devices: 'Nog geen apparaten: voeg ze hieronder toe.',
     add_devices: 'Apparaten toevoegen',

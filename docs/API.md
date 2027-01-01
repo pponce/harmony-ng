@@ -847,7 +847,7 @@ integration is needed.
   | `...?getCurrentActivity` | `{"result":"<activity id>"}`, `"-1"` when idle |
   | `harmony.activityengine?runactivity` (`activityId`, `"-1"` = power off) | `{}` with `code` 200 at once (`500` "Unknown activity"), then the start sequence below. A request while a transition runs is acknowledged the same way and takes over from it (REST 4.3): its frames follow, and the request it took over gets no `startActivityFinished` |
   | `...?holdAction` (`status` `press`, `hold` or `release`; `hold` is the held key's heartbeat, as `"action": "hold"` of 5.1; any other value counts as a new press; `action` with `::` for `:`) | no reply on success; `code` 500 reply on error; `code` 403 for a command of a `HomeAssistant` device or an `ha` command of a Combined device (12.1), nothing sent. Same press, hold and release path as `send_command` on 8089 |
-  | `harmony.engine?changeChannel` (`channel` digits) | `{}`; the digits go to the first device of the running activity with digit commands, 200 ms apart; `500` without one; `403` when a digit is an `ha` command of that device (a Combined device, 12.1), nothing sent |
+  | `harmony.engine?changeChannel` (`channel` digits) | `{}`; the first device with digit commands in the running activity receives the digits, then its optional `channelFinishCommand`, 200 ms apart. `500` if no device matches or the number exceeds 23 digits. `403` when a digit or final command is an `ha` command of that device (a Combined device, 12.1), nothing sent |
   | `setup.sync?None` | `{}` |
   | `vnd.logitech.connect/vnd.logitech.statedigest?get` | the digest: `activityId`, `activityStatus` (0 idle, 1 starting, 2 running, 3 stopping), `configVersion` (changes when the inventory changes), `syncStatus` 0, `hubSwVersion`, `runningActivityList`, `updates` (`[]`, matching stock 4.15.600), and the other stock fields |
   | `connect.discoveryinfo?get` | `friendlyName`, `remoteId`, `hubId`, `current_fw_version`, `protocolVersion` |
@@ -1678,6 +1678,14 @@ it). The command fields are saved with `POST /api/command-save` (3.5) or a `comm
   changed; a larger value already in `devices.json` is lowered to 10000 when the file is loaded.
   The three waits are for commands a program sends (API, MQTT, activity sequences); a key pressed
   on a remote is sent without them.
+- `channelFinishCommand` optionally names one command on the device, such as `Select`.
+  In Device settings, choose **After entering a channel** under **Timing and repeats**.
+  A complete `changeChannel` request sends the command once after the last digit. The favorites
+  importer offers it as the final step of new channel sequences. Existing sequences stay unchanged.
+  On the device keypad, Enter uses this command when the key has no explicit binding or `NumberEnter`
+  command. Individual digits send only their own commands. Send an empty string or `null` to clear it.
+  Stock import accepts one available `IRPressAction` without a hold in `ChannelTuningFeature.FinishActions`.
+  A blank placeholder is ignored. A held, missing or multi-step finish produces a warning.
 - `pressMinRepeats` (infrared devices): how many frames a press sends after the first, as the
   Logitech account's `PressMinRepeats` (5.1, "Frames of a press"); at 0 a held key also repeats
   only from the remote's first hold, as on a stock Hub. 0 to 20 (a number or numeric
@@ -5385,6 +5393,13 @@ Returns physical button and screen mappings for the remote in the slot (1 to 6).
   until a later start can give the keys, and no new config version is made. An older map with its
   activities at the top level gets an `"activities"` object first.
 - **Per-device screen buttons (`devices.<id>.screen_buttons`)**: an optional array of `{label, deviceId, command, icon, iconOnly, confirm}` objects that customizes the device's page on touchscreen remotes for that slot. An entry without an `icon` shows the `icon` of the command it sends (3.5), and `iconOnly` and `confirm` act as on an activity's on-screen buttons; all three need a remote that reports `device_icons` (7.1): an older one shows the labels, as before, and sends an entry on its first tap. On the page of a `HomeAssistant` device they act the same, but a `slider` or a `select` shows its name and value without an icon (HARMONY_RF_PROTOCOL.md 5.3). The remote draws the entries in their order; a remote from before `RF_HA_DEV_OWN_ORDER` (5.3) draws a `HomeAssistant` device's sliders first, as every remote does when `screen_buttons` is absent. When absent, the Hub pushes all commands from `devices.json` and dispatches presses against `devices.json`. When present, the Hub pushes those entries and dispatches presses only against them (no fallback to `devices.json` if a press matches no entry); an empty array `[]` produces an empty device page.
+- **Device number pad**. In the device page editor, choose **Number pad** as a button's action.
+  A device row such as `{"label":"123","action":"open_page","page":"numpad"}` opens that device's
+  pad on a touchscreen remote with device keypad support. It works with no activity running.
+  Digits, the dash and Enter use the browsed device's number keys. Swipe back to its commands.
+  Stock imports keep the device's row order and convert the Numpad shortcut and its digit keys.
+  The keypad requires matching Hub and remote software. A remote that ignores the device keypad flag
+  cannot open this shortcut.
 - **Device order on the remote (`deviceOrder`)**, touchscreen remotes only, sent with the next
   config push; no remote software change is needed:
   - A top-level `"deviceOrder": ["3", "1"]` is the order of the remote's device list: the devices it

@@ -86,6 +86,14 @@
   const buttons = $derived(stored ?? []);
   const limit = $derived(MAX_SCREEN_BUTTONS[at.scope]);
   const commandCount = $derived(commandsOf(device).length);
+  const hasDeviceDigits = $derived.by(() => {
+    if (at.scope !== 'device') return false;
+    const page = map.devices?.[at.deviceId];
+    return (
+      commandsOf(device).some(({ name }) => /^(number)?[0-9]$/i.test(name)) ||
+      Object.keys(page ?? {}).some((key) => /^Number[0-9]$/.test(key))
+    );
+  });
   // Every activity's buttons and favourites share one push: past its room, the last are left out.
   const slotEntries = $derived(at.scope === 'device' ? 0 : slotScreenEntries(map));
   const TEXTS = {
@@ -301,6 +309,7 @@
     {deviceId}
     {iconHttp}
     {remoteDeviceIcons}
+    {hasDeviceDigits}
     apps={at.scope === 'activity' ? apps : null}
     error={changed ? t('screen_buttons.changed') : null}
     onmultipress={editing.index !== null && onmultipress

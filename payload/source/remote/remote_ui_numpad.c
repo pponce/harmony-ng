@@ -52,6 +52,22 @@ static void cell_rect(int n, int *x, int *y) {
 /* The activity the pad was opened for: its keys are that activity's */
 static char s_numpad_activity[sizeof(g_active_activity_id)];
 
+/* A config push can replace the device at an index while the keypad is up. */
+static char s_pad_device[sizeof(g_rf_devices[0].id)];
+
+static bool same_device(void) {
+    return g_browse_dev >= 0 && g_browse_dev < g_rf_device_count && s_pad_device[0] &&
+           strcmp(s_pad_device, g_rf_devices[g_browse_dev].id) == 0;
+}
+
+bool device_numpad_open(void) {
+    if (g_browse_dev < 0 || g_browse_dev >= g_rf_device_count || !g_rf_devices[g_browse_dev].id[0]) return false;
+    snprintf(s_pad_device, sizeof(s_pad_device), "%s", g_rf_devices[g_browse_dev].id);
+    g_numpad_sel = 0;
+    g_current_view = VIEW_DEVICE_NUMPAD;
+    return true;
+}
+
 bool numpad_open(void) {
     if (!remote_activity_running() || !activity_numpad_enabled()) return false;
     snprintf(s_numpad_activity, sizeof(s_numpad_activity), "%s", g_active_activity_id);
@@ -76,8 +92,10 @@ int numpad_key_at(int x, int y) {
 
 void numpad_press(int n) {
     uint16_t code = numpad_key_code(n);
-    /* no activity (the pad left up by an activity report during a sync): nothing to send */
-    if ((g_theme.telephone_keypad && (n == 9 || n == 11)) || !code || !remote_activity_running()) return;
+    if ((g_theme.telephone_keypad && (n == 9 || n == 11)) || !code) return;
+    if (g_current_view == VIEW_DEVICE_NUMPAD) {
+        if (!same_device()) { open_device_browser(); return; }
+    } else if (!remote_activity_running()) return;
     g_numpad_sel = n;
     /* A tap: the key goes down and up at once, so the Hub sends the command once and repeats
      * nothing. A key bound to an activity or to Help acts as the same hard key would (the
@@ -107,7 +125,8 @@ void render_numpad_screen(void) {
         render_receiver_strip();
         return;
     }
-    ui_label(14, UI_CONTENT_Y, 212, 28, tr(STR_NUMPAD), &g_font_title, RGB_TEAL, false);
+    const char *title = g_current_view == VIEW_DEVICE_NUMPAD && same_device() ? g_rf_devices[g_browse_dev].name : tr(STR_NUMPAD);
+    ui_label(14, UI_CONTENT_Y, 212, 28, title, &g_font_title, RGB_TEAL, false);
     uint64_t now = get_monotonic_ms();
     for (int n = 0; n < NUMPAD_KEYS; n++) {
         int x, y;

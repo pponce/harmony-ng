@@ -2355,6 +2355,9 @@ const en = {
     power: 'Power',
     always_on: 'Keep powered on',
     always_on_detail: 'The Hub never turns it on or off when activities start and end.',
+    keep_until_off: 'Stay on until All Off',
+    keep_until_off_detail:
+      'Once an activity uses this device, leave it on when switching activities. All Off turns it off.',
     power_on_delay: 'Warm-up time (ms)',
     power_on_delay_hint:
       'How long the Hub waits after turning it on before it sends the next commands.',
@@ -2382,6 +2385,10 @@ const en = {
     inter_key_hint: 'Between two different commands to this device.',
     hold_inter_key: 'Between repeats (ms)',
     hold_inter_key_hint: 'Between two sends of the same command, as when a key is held.',
+    channel_finish: 'After entering a channel',
+    channel_finish_hint:
+      'Choose a command to send after the last digit of a channel request or a new favorite.',
+    channel_default: 'Use default',
     press_repeats: 'Frames after the first',
     press_repeats_hint: 'How many more infrared frames a press sends. 3 unless set.',
     repeat_per_hold: 'Step once per hold',
@@ -2610,6 +2617,12 @@ const en = {
     more_icons: 'More icons',
     icon: 'Icon',
     power_order: 'Power-on order',
+    power_timing: 'Power settings for {name}',
+    power_wait: 'Additional startup wait (ms)',
+    power_wait_hint:
+      'Pause after this device starts in this activity. Shared devices skip the wait.',
+    off_order: 'Power-off order',
+    off_order_hint: 'Lower numbers turn off first. Use 0 to follow the power-on position.',
     no_devices: 'No devices yet: add them below.',
     add_devices: 'Add devices',
     add_device: 'Add {name}',

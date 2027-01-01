@@ -180,6 +180,18 @@ describe('planChannels', () => {
 });
 
 describe('channel sequences', () => {
+  it('ends a complete number with the device command once, even if Enter also exists', () => {
+    const commands = [...digitCommands, enterCommand, { name: 'Select' }];
+    const keys = channelKeys(commands, 'select');
+    const steps = channelSteps('01', keys.digits!, keys.enter);
+    expect(steps.filter((s) => s.type === 'command').map((s) => s.command)).toEqual([
+      'Number0',
+      'Number1',
+      'Select',
+    ]);
+    expect(channelKeys(commands, 'Missing').enter).toBeNull();
+  });
+
   it('finds the digit and Enter commands by the Hub names', () => {
     const keys = channelKeys([...digitCommands, enterCommand]);
     expect(keys.digits?.map((c) => c.name)).toEqual(digitCommands.map((c) => c.name));

@@ -34,6 +34,18 @@ function edited(device: Device, edit: (form: ReturnType<typeof deviceForm>) => v
 }
 
 describe('deviceForm', () => {
+  it('keeps a channel finish command unless edited and supports clearing it', () => {
+    const stored = { ...tv, channelFinishCommand: 'Select' };
+    expect(deviceForm(stored).channelFinishCommand).toBe('Select');
+    expect(formChanges(stored, deviceForm(stored))).not.toHaveProperty('channelFinishCommand');
+    expect(edited(stored, (form) => (form.channelFinishCommand = ''))).toEqual({
+      channelFinishCommand: '',
+    });
+    expect(edited(tv, (form) => (form.channelFinishCommand = 'Select'))).toEqual({
+      channelFinishCommand: 'Select',
+    });
+  });
+
   it('shows the values the Hub uses when it stores none', () => {
     const form = deviceForm(player);
 
@@ -198,6 +210,15 @@ describe('deviceForm', () => {
 });
 
 describe('formChanges', () => {
+  it('can keep a device on between activities and restore ordinary switching', () => {
+    const device: Device = { id: '7', name: 'Receiver', type: 'IR', commands: [] };
+    const form = deviceForm(device);
+    form.keepUntilOff = true;
+    expect(formChanges(device, form)).toEqual({ keepUntilOff: true });
+    form.keepUntilOff = false;
+    expect(formChanges({ ...device, keepUntilOff: true }, form)).toEqual({ keepUntilOff: false });
+  });
+
   it('leaves out the links to devices the Hub no longer has, once its list is known', () => {
     const linked: Device = { ...tv, linkedDevices: ['2002', '3001'] };
     const form = { ...deviceForm(linked), linkedDevices: ['2002', '3002'] };

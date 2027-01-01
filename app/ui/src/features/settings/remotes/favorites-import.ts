@@ -268,7 +268,10 @@ function pick(commands: readonly DeviceCommand[], names: readonly string[]): Dev
 }
 
 /** The device's digit commands, 0 to 9, or null when one is missing; and its Enter command. */
-export function channelKeys(commands: readonly DeviceCommand[]): {
+export function channelKeys(
+  commands: readonly DeviceCommand[],
+  finish?: string,
+): {
   digits: DeviceCommand[] | null;
   enter: DeviceCommand | null;
 } {
@@ -276,7 +279,7 @@ export function channelKeys(commands: readonly DeviceCommand[]): {
   const digits = Array.from({ length: 10 }, (_, d) => pick(targets, DIGIT_NAMES(String(d))));
   return {
     digits: digits.every((command) => command !== null) ? (digits as DeviceCommand[]) : null,
-    enter: pick(targets, ENTER_NAMES),
+    enter: finish ? pick(targets, [finish.toLowerCase()]) : pick(targets, ENTER_NAMES),
   };
 }
 

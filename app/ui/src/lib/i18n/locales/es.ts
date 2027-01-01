@@ -2393,6 +2393,9 @@ const es: Catalog = {
     power: 'Encendido',
     always_on: 'Mantener encendido',
     always_on_detail: 'El Hub nunca lo enciende ni lo apaga al empezar y terminar las actividades.',
+    keep_until_off: 'Mantener encendido hasta apagar todo',
+    keep_until_off_detail:
+      'Tras usarlo en una actividad, el dispositivo sigue encendido al cambiar de actividad hasta que apagues todo.',
     power_on_delay: 'Tiempo de calentamiento (ms)',
     power_on_delay_hint:
       'Cuánto espera el Hub tras encenderlo antes de enviar los comandos siguientes.',
@@ -2420,6 +2423,10 @@ const es: Catalog = {
     inter_key_hint: 'Entre dos comandos distintos a este dispositivo.',
     hold_inter_key: 'Entre repeticiones (ms)',
     hold_inter_key_hint: 'Entre dos envíos del mismo comando, como al mantener una tecla.',
+    channel_finish: 'Después de introducir el canal',
+    channel_finish_hint:
+      'Elige el comando que se envía tras el último dígito de un canal o de un nuevo favorito.',
+    channel_default: 'Usar valor predeterminado',
     press_repeats: 'Tramas tras la primera',
     press_repeats_hint: 'Cuántas tramas infrarrojas más envía una pulsación. 3 si no se ajusta.',
     repeat_per_hold: 'Un paso por pulsación mantenida',
@@ -2652,6 +2659,11 @@ const es: Catalog = {
     pages_used: 'Páginas en uso',
     more_icons: 'Más iconos',
     icon: 'Icono',
+    power_timing: 'Encendido y apagado de {name}',
+    power_wait: 'Espera adicional al iniciar (ms)',
+    power_wait_hint: 'Espera después de encender este dispositivo. Se omite si ya estaba en uso.',
+    off_order: 'Orden de apagado',
+    off_order_hint: 'Los números menores van primero. Con 0 se usa la posición de encendido.',
     power_order: 'Orden de encendido',
     no_devices: 'Aún no hay dispositivos: añádelos abajo.',
     add_devices: 'Añadir dispositivos',

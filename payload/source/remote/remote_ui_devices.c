@@ -243,7 +243,7 @@ void screen_btn_touch_down(int x, int y, uint64_t now_ms) {
         int idx = list_item_at(x, y);
         if (idx < 0) return;
         const rf_dev_cmd_t *c = browser_cmd(idx);
-        if (!c || (c->flags & RF_BTN_FLAG_CONFIRM)) return;
+        if (!c || (c->flags & (RF_BTN_FLAG_CONFIRM | RF_DEV_FLAG_NUMPAD))) return;
         /* A Home Assistant slider or select takes a tap (device_browser_activate_at), not a
          * hold; nothing of a Home Assistant device while its bridge is away (5.3) */
         if (remote_ha_is_device(g_browse_dev)) {
@@ -1538,6 +1538,11 @@ void device_browser_activate_at(int n, int x) {
     const rf_dev_cmd_t *c = browser_cmd(n);
     if (c && ha_activate(c, n, x)) return;
     if (c && (c->flags & RF_BTN_FLAG_CONFIRM) && !device_confirm_pass(n, -1)) return;
+    if (c && (c->flags & RF_DEV_FLAG_NUMPAD)) {
+        device_confirm_drop();
+        device_numpad_open();
+        return;
+    }
     device_browser_send_cmd(n, 0);
 }
 
@@ -1886,13 +1891,14 @@ static void open_device_follow(void) {
 /* A push may take away what is shown: back to what is left of it. From render_screen(), before it
  * compares the page with the last one, so that no page slides over itself. Not during a push. */
 void device_browser_settle(void) {
-    if (g_current_view != VIEW_DEVICE_BROWSER) {
+    if (g_current_view != VIEW_DEVICE_BROWSER && g_current_view != VIEW_DEVICE_NUMPAD) {
         s_sel_cmd.row = -1; /* a page opened later starts on its first row */
         s_open_dev.at = -1;
         return;
     }
     if (g_is_syncing_config) return;
     open_device_follow();
+    if (g_current_view == VIEW_DEVICE_NUMPAD && g_browse_dev < 0) g_current_view = VIEW_DEVICE_BROWSER;
     list_group_follow();
     leave_empty_ha_level();
     if (browser_options_cmd() >= 0 && !options_select()) {

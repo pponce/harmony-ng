@@ -54,6 +54,19 @@ function map(): RemoteSlotMap {
 }
 
 describe('screen buttons', () => {
+  it('stores a device keypad shortcut without a stale command or activity binding', () => {
+    const stored = { command: 'PowerOn', deviceId: combined.id };
+    const form = screenButtonForm(stored, devices, combined.id);
+    form.action = 'device_numpad';
+    const pad = screenButtonFromForm(form, stored, devices, 'Sleep', combined.id)!;
+    expect(pad).toEqual({ label: '123', action: 'open_page', page: 'numpad' });
+    expect(screenButtonForm(pad, devices, combined.id, false, true).action).toBe('device_numpad');
+    expect(screenButtonFromForm(form, stored, devices, 'Sleep')).toBeNull();
+    form.action = 'command';
+    const restored = screenButtonFromForm(form, pad, devices, 'Sleep', combined.id);
+    expect(restored).not.toHaveProperty('page');
+  });
+
   it('reads an activity’s list, none when it has none, and a device page without one as null', () => {
     expect(storedScreenButtons(map(), movie)).toHaveLength(2);
     expect(storedScreenButtons(map(), { scope: 'activity', activityId: '9' })).toEqual([]);

@@ -4,6 +4,7 @@
  * tests/test_stock_migrate.py runs both on the same files and compares the results: change them
  * together. */
 #include "stock_migrate.h"
+#include "channel_tuning.h"
 #include "config_sanitize.h"
 #include "timezone_db.h"
 
@@ -28,6 +29,8 @@
 #define STOCK_NUMPAD_GROUP          2
 #define SCREEN_BUTTONS_PER_REMOTE   240
 #define SCREEN_LABEL_MAX            12 /* characters */
+#define DEVICE_LABEL_MAX            32
+#define DEVICE_PAGE_MAX            255 /* RF_MSG_DEVICE_CMD_CHUNK */
 #define MAX_WARNINGS                200
 #define STOCK_GESTURE_REMOVED       4
 
@@ -553,9 +556,17 @@ static cJSON *stock_action_steps(const cJSON *actions, int input_delays) {
     cJSON *last = NULL;
     for (int i = 0; i < n; i++) {
         const cJSON *a = s[i].item;
-        if (input_delays && strcmp(jstr(a, "__type"), "IRDelayAction") == 0) {
-            /* the wait is stored on the command before it */
-            if (last) put_num(last, "delay", step_ms((long)jint(get(last, "delay"), 0) + step_ms(jint(get(a, "Delay"), 0))));
+        if (strcmp(jstr(a, "__type"), "IRDelayAction") == 0) {
+            int delay = step_ms(jint(get(a, "Delay"), 0));
+            if (input_delays && last) {
+                put_num(last, "delay", step_ms((long)jint(get(last, "delay"), 0) + delay));
+            } else if (!input_delays && delay) {
+                cJSON *wait = new_obj();
+                put_str(wait, "type", "Delay");
+                put_num(wait, "delay", delay);
+                put_num(wait, "order", count++);
+                push(out, wait);
+            }
             continue;
         }
         const char *cmd = jstr2(a, "IRCommandName", "CommandName");
@@ -564,7 +575,9 @@ static cJSON *stock_action_steps(const cJSON *actions, int input_delays) {
         last = new_obj();
         put_str(last, "type", "Command");
         put_str(last, "command", cmd);
-        put_num(last, "delay", cJSON_IsNumber(dur) ? step_ms(jint(dur, 0)) : 0);
+        int ms = step_ms(jint(dur, 0));
+        put_num(last, "delay", input_delays ? ms : 0);
+        if (!input_delays && ms) put_num(last, "hold", ms > HW_HOLD_MAX_MS ? HW_HOLD_MAX_MS : ms);
         put_num(last, "order", count++);
         push(out, last);
         if (s_oom) break; /* last may be gone */
@@ -658,6 +671,27 @@ static cJSON *input_macro_steps(const cJSON *steps, const cJSON *cmds, int gap) 
         push(out, d);
     }
     return out;
+}
+
+/* Empty presses are stock placeholders. A sequence or a held key cannot be
+ * reduced to a tap without changing the meaning, so report it and skip it. */
+static const char *stock_channel_finish(const cJSON *item, const cJSON *commands, const char *name, cJSON *warnings) {
+    const cJSON *actions = get(stock_feature(item, "ChannelTuningFeature"), "FinishActions"), *a;
+    if (!cJSON_IsArray(actions)) return NULL;
+    const char *finish = NULL;
+    cJSON_ArrayForEach(a, actions) {
+        if (!cJSON_IsObject(a)) continue;
+        const char *cmd = jstr2(a, "IRCommandName", "CommandName");
+        int press = strcmp(jstr(a, "__type"), "IRPressAction") == 0;
+        if (press && !cmd[0]) continue;
+        if (press && !finish && jint(get(a, "Duration"), 0) == 0) {
+            finish = channel_finish_named(commands, cmd);
+            if (finish) continue;
+        }
+        warn(warnings, "device '%s': channel finish needs one available command without a hold, skipped", name);
+        return NULL;
+    }
+    return finish;
 }
 
 /* The device's input list, and the macros it needs added to cmds (the rules are described at
@@ -978,8 +1012,14 @@ static cJSON *convert_device(const cJSON *item, const char *id, const char *name
     int manual = (ptype == 0 || ptype == 3) && !(strcmp(model, "PlayStation 4") == 0 && explicit_power);
     const cJSON *always = get(power, "IsPowerAlwaysOn");
     const char *tcmd = jstr(cJSON_GetArrayItem(toggle, 0), "command");
-    if (tcmd[0] && !explicit_power && strcasecmp(tcmd, "powertoggle") != 0 && strcasecmp(tcmd, "power") != 0) {
-        /* another toggle has no fallback of the Hub: it is both sequences */
+    const cJSON *step;
+    int has_command = 0;
+    cJSON_ArrayForEach(step, toggle)
+        if (jstr(step, "command")[0]) has_command = 1;
+    if (!explicit_power && has_command &&
+        (cJSON_GetArraySize(toggle) > 1 || get(cJSON_GetArrayItem(toggle, 0), "hold") ||
+         (strcasecmp(tcmd, "powertoggle") != 0 && strcasecmp(tcmd, "power") != 0))) {
+        /* Only an ordinary tap of PowerToggle or Power can use the fallback. */
         cJSON_Delete(p_on);
         cJSON_Delete(p_off);
         p_on = clone(toggle);
@@ -995,12 +1035,14 @@ static cJSON *convert_device(const cJSON *item, const char *id, const char *name
     put_str(dev, "type", type);
     put_num(dev, "controlPort", port);
     put_str(dev, "icon", "");
-    put_num(dev, "interDeviceDelay", jint_nz(d, "InterDeviceDelay", 500));
-    put_num(dev, "interKeyDelay", jint_nz(d, "InterKeyDelay", 100));
-    put_num(dev, "holdInterKeyDelay", jint_nz(d, "HoldInterKeyDelay", 200));
-    put_num(dev, "defaultInterDeviceDelay", jint_nz(d, "DefaultInterDeviceDelay", 500));
-    put_num(dev, "powerOnDelay", jint_nz(power, "PowerOnDelay", jint_nz(d, "PowerOnDelay", 1500)));
+    put_num(dev, "interDeviceDelay", jint(get(d, "InterDeviceDelay"), 500));
+    put_num(dev, "interKeyDelay", jint(get(d, "InterKeyDelay"), 100));
+    put_num(dev, "holdInterKeyDelay", jint(get(d, "HoldInterKeyDelay"), 200));
+    put_num(dev, "defaultInterDeviceDelay", jint(get(d, "DefaultInterDeviceDelay"), 500));
+    put_num(dev, "powerOnDelay", jint(get(power, "PowerOnDelay"), jint(get(d, "PowerOnDelay"), 1500)));
     put_bool(dev, "isPowerAlwaysOn", manual || cJSON_IsTrue(always) || (cJSON_IsNumber(always) && always->valuedouble != 0));
+    const cJSON *between = get(power, "IsPoweredOnBetweenActivities");
+    if (cJSON_IsTrue(between) || jint(between, 0) == 1) put_bool(dev, "keepUntilOff", 1);
     put_str(dev, "bdaddr", jstr(d, "BTAddress"));
     put_str(dev, "btHost", jstr(d, "BTAddress"));
     put_num(dev, "btAutoReconnect", is_bt ? 1 : -1);
@@ -1028,6 +1070,8 @@ static cJSON *convert_device(const cJSON *item, const char *id, const char *name
         put_str(dev, "mqttTopic", "{base_topic}/button/{device}/{command}");
         put_num(dev, "mqttPulseMs", 1000);
     }
+    const char *finish = stock_channel_finish(item, cmds, name, warnings);
+    if (finish) put_str(dev, "channelFinishCommand", finish);
     cJSON *inputs = stock_device_inputs(item, cmds, name, warnings);
     if (inputs) put(dev, "inputs", inputs);
     put(dev, "commands", cmds);
@@ -1057,7 +1101,7 @@ static const char *activity_icon(const char *name, const char *type) {
 
 static int key_role(const cJSON *r, int pos) {
     (void)pos;
-    return jint_nz(r, "PowerOnOrder", jint_nz(r, "order", 999));
+    return jint(get(r, "PowerOnOrder"), jint(get(r, "order"), 999));
 }
 
 static int key_action(const cJSON *a, int pos) {
@@ -1227,10 +1271,29 @@ static cJSON *convert_activity(const cJSON *a, const char *id, const char *name,
     const char *icon = jstr(a, "Icon");
     cJSON *act = new_obj(), *ids = new_arr(), *start = new_arr(), *stop = new_arr();
     int n = 0;
+    cJSON *rules = new_arr();
     struct sorted *roles = sort_items(get(a, "Roles"), key_role, &n);
     for (int i = 0; i < n; i++) {
         char raw[48];
-        const char *did = mapped_device(roles[i].item, dev_map, raw, sizeof(raw));
+        const cJSON *role = roles[i].item;
+        const char *did = mapped_device(role, dev_map, raw, sizeof(raw));
+        int off = jint(get(role, "PowerOffOrder"), 0);
+        int wait = step_ms(jint(get(role, "NextDevicePowerOnDelay"), 0));
+        if (did && (off > 0 || wait)) {
+            cJSON *rule;
+            cJSON_ArrayForEach(rule, rules)
+                if (strcmp(jstr(rule, "deviceId"), did) == 0) break;
+            if (!rule) {
+                rule = new_obj();
+                put_str(rule, "deviceId", did);
+                if (off > 0) put_num(rule, "offOrder", off > 65535 ? 65535 : off);
+                if (wait) put_num(rule, "waitMs", wait);
+                push(rules, rule);
+            } else {
+                if (off > 0 && !get(rule, "offOrder")) put_num(rule, "offOrder", off > 65535 ? 65535 : off);
+                if (wait && !get(rule, "waitMs")) put_num(rule, "waitMs", wait);
+            }
+        }
         const cJSON *have;
         int seen = 0;
         cJSON_ArrayForEach(have, ids)
@@ -1249,6 +1312,8 @@ static cJSON *convert_activity(const cJSON *a, const char *id, const char *name,
     put_str(act, "icon", icon[0] ? icon : activity_icon(name, type));
     put_num(act, "order", jint_nz(a, "ActivityOrder", jint(get(a, "Order"), 0)));
     put(act, "deviceIds", ids);
+    if (cJSON_GetArraySize(rules)) put(act, "powerRules", rules);
+    else cJSON_Delete(rules);
     put(act, "startSequence", start);
     put(act, "stopSequence", stop);
     return act;
@@ -1517,7 +1582,7 @@ static void convert_gesture(struct map_ctx *m, const cJSON *b, cJSON *target) {
 struct screen_button {
     int group, index, pos;
     const char *pad_key; /* NULL: not of the number pad */
-    char label[SCREEN_LABEL_MAX * 4 + 1];
+    char label[DEVICE_LABEL_MAX * 4 + 1];
     cJSON *entry;
 };
 
@@ -1529,9 +1594,9 @@ static int cmp_screen(const void *a, const void *b) {
 }
 
 /* The first characters of a text, never a part of one */
-static void copy_label(char *out, size_t out_sz, const char *s) {
+static void copy_label(char *out, size_t out_sz, const char *s, int limit) {
     size_t n = 0;
-    for (int chars = 0; s[n] && chars < SCREEN_LABEL_MAX; chars++) {
+    for (int chars = 0; s[n] && chars < limit; chars++) {
         size_t next = n + 1;
         while (((unsigned char)s[next] & 0xC0) == 0x80) next++;
         if (next >= out_sz) break;
@@ -1579,6 +1644,12 @@ static int cmp_remote(const void *a, const void *b) {
     return x->buttons != y->buttons ? y->buttons - x->buttons : x->pos - y->pos;
 }
 
+static int device_pad(const cJSON *button) {
+    const cJSON *a = get(button, "ButtonAction");
+    return strcmp(jstr(button, "__type"), "SoftRemoteButton") == 0 &&
+           strcmp(jstr(a, "__type"), "ButtonClientAction") == 0 && strcmp(jstr(a, "ActionName"), "Numpad") == 0;
+}
+
 static void convert_button_map(const cJSON *bm, struct remotes *remotes, struct map_ctx *m, const cJSON *start_screens) {
     const char *ident = jstr(bm, "ButtonMapIdentifier");
     char rid[32], raw[48];
@@ -1609,12 +1680,30 @@ static void convert_button_map(const cJSON *bm, struct remotes *remotes, struct 
         return;
     }
     if (!n_btns) btns = NULL;
+    int has_device_pad = 0;
+    if (m->kind == MAP_DEVICE) {
+        cJSON_ArrayForEach(b, btns) {
+            if (device_pad(b)) { has_device_pad = 1; break; }
+        }
+    }
     cJSON_ArrayForEach(b, btns) {
         pos++;
         const char *btype = jstr(b, "__type"), *key = jstr(b, "ButtonKey");
         if (!cJSON_IsObject(b)) continue;
         if (strcmp(btype, "GestureRemoteButton") == 0) {
             convert_gesture(m, b, target);
+            continue;
+        }
+        if (has_device_pad && device_pad(b)) {
+            struct screen_button *s = &soft[n_soft++];
+            s->index = jint(get(get(b, "MenuItem"), "IndexInMenu"), 0);
+            s->pos = pos; /* group 36 shares the main menu's positions */
+            s->entry = new_obj();
+            put_str(s->entry, "action", "open_page");
+            put_str(s->entry, "page", "numpad");
+            const char *label = jstr(b, "TextOnRemote");
+            if (label[0]) copy_label(s->label, sizeof(s->label), label, DEVICE_LABEL_MAX);
+            else snprintf(s->label, sizeof(s->label), "123");
             continue;
         }
         enum drop_reason drop[3];
@@ -1641,17 +1730,20 @@ static void convert_button_map(const cJSON *bm, struct remotes *remotes, struct 
                 warn(m->warnings, "%s: stock key '%s' has no hub_rf button name, skipped", m->label, key);
             }
         } else if (strcmp(btype, "SoftRemoteButton") == 0) {
-            if (m->kind == MAP_ACTIVITY) {
+            if (m->kind == MAP_ACTIVITY || (m->kind == MAP_DEVICE && jstr(entry, "command")[0])) {
                 struct screen_button *s = &soft[n_soft++];
                 s->group = jint(get(b, "FunctionGroupType"), 0);
                 s->index = jint(get(get(b, "MenuItem"), "IndexInMenu"), 0);
                 s->pos = pos;
-                if (s->group == STOCK_NUMPAD_GROUP) s->pad_key = numpad_key(jstr(get(b, "ButtonAction"), "CommandName"));
                 const char *label = jstr(b, "TextOnRemote");
+                if ((m->kind == MAP_ACTIVITY || has_device_pad) && s->group == STOCK_NUMPAD_GROUP) {
+                    s->pad_key = numpad_key(jstr(get(b, "ButtonAction"), "CommandName"));
+                    if (has_device_pad && !s->pad_key) s->pad_key = numpad_key(label);
+                }
                 if (!label[0]) label = jstr(entry, "command");
                 if (!label[0]) label = jstr(get(entry, "longPress"), "command");
                 if (!label[0]) label = jstr(get(entry, "doublePress"), "command");
-                copy_label(s->label, sizeof(s->label), label);
+                copy_label(s->label, sizeof(s->label), label, m->kind == MAP_DEVICE ? DEVICE_LABEL_MAX : SCREEN_LABEL_MAX);
                 s->entry = entry;
                 continue;
             }
@@ -1682,7 +1774,15 @@ static void convert_button_map(const cJSON *bm, struct remotes *remotes, struct 
         push(screen, soft[i].entry);
     }
     free(soft);
-    if (cJSON_GetArraySize(screen)) {
+    int size = cJSON_GetArraySize(screen);
+    if (size && m->kind == MAP_DEVICE) {
+        /* Device rows travel separately from the shared activity button list. */
+        r->buttons += size;
+        if (size > DEVICE_PAGE_MAX)
+            warn(m->warnings, "device %s: %d screen buttons, kept the first %d", ctx, size, DEVICE_PAGE_MAX);
+        while (size > DEVICE_PAGE_MAX) cJSON_DeleteItemFromArray(screen, --size);
+        put(target, "screen_buttons", screen);
+    } else if (size) {
         put(r->screen, ctx, screen);
     } else {
         cJSON_Delete(screen);

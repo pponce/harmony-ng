@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include "channel_tuning.h"
 #include "harmony_limits.h"
 #include "http_api_devices.h"
 #include "remote_lists.h"
@@ -250,8 +251,8 @@ static void populate_plugin_cfg_defaults(cJSON *cur_cfg, const cJSON *dev_def) {
 static int device_key_reserved(const char *key) {
     static const char *const reserved_dev_keys[] = {
         "id", "deviceId", "name", "type", "manufacturer", "model", "icon", "plugin", "config",
-        "commands", "controlPort", "interDeviceDelay", "interKeyDelay", "holdInterKeyDelay",
-        "defaultInterDeviceDelay", "powerOnDelay", "pressMinRepeats", "repeatPerHold", "isPowerAlwaysOn", "mqttEnabled", "mqttTopic", "mqttPulseMs",
+        "commands", "controlPort", "interDeviceDelay", "interKeyDelay", "holdInterKeyDelay", "channelFinishCommand",
+        "defaultInterDeviceDelay", "powerOnDelay", "pressMinRepeats", "repeatPerHold", "keepUntilOff", "isPowerAlwaysOn", "mqttEnabled", "mqttTopic", "mqttPulseMs",
         "bdaddr", "btHost", "btAutoReconnect", "btReconnectDurationSec", "btReconnectDelaySec",
         "btTriggerDeviceId", "btTriggerCommandName", "btVendorId", "btProductId", "btName", "btAdapter", "btKeyHoldMs", "btKeepBond",
         "powerOnSequence", "powerOffSequence",
@@ -2549,6 +2550,14 @@ int http_api_devices_handle(int client_fd, const char *method, const char *clean
                     if (val) cJSON_AddTrueToObject(found_dev, "repeatPerHold");
                 }
 
+                cJSON *keep = cJSON_GetObjectItemCaseSensitive(p, "keepUntilOff");
+                if (keep) {
+                    cJSON_DeleteItemFromObjectCaseSensitive(found_dev, "keepUntilOff");
+                    if (cJSON_IsTrue(keep) || (cJSON_IsNumber(keep) && keep->valueint == 1) ||
+                        (cJSON_IsString(keep) && (!strcmp(keep->valuestring, "1") || !strcasecmp(keep->valuestring, "true"))))
+                        cJSON_AddTrueToObject(found_dev, "keepUntilOff");
+                }
+
                 cJSON *j_pao = cJSON_GetObjectItemCaseSensitive(p, "isPowerAlwaysOn");
                 if (j_pao) {
                     int val = cJSON_IsTrue(j_pao) || (cJSON_IsNumber(j_pao) && j_pao->valuedouble > 0) || (cJSON_IsString(j_pao) && (strcmp(j_pao->valuestring, "1") == 0 || strcasecmp(j_pao->valuestring, "true") == 0));
@@ -3028,6 +3037,21 @@ int http_api_devices_handle(int client_fd, const char *method, const char *clean
                             cJSON_Delete(dev_def);
                         }
                     }
+                }
+
+                /* Apply after the command list, so a single save can set both. */
+                const cJSON *finish = cJSON_GetObjectItemCaseSensitive(p, "channelFinishCommand");
+                if (finish && !bad_msg[0]) {
+                    const char *name = cJSON_GetStringValue(finish);
+                    const char *canonical = channel_finish_named(cJSON_GetObjectItemCaseSensitive(found_dev, "commands"), name);
+                    if (!cJSON_IsNull(finish) && (!name || (*name && !canonical))) {
+                        snprintf(bad_msg, sizeof(bad_msg), "channelFinishCommand must name a command on this device");
+                    } else {
+                        cJSON_DeleteItemFromObjectCaseSensitive(found_dev, "channelFinishCommand");
+                        if (canonical) cJSON_AddStringToObject(found_dev, "channelFinishCommand", canonical);
+                    }
+                } else if (!finish && j_cmds && !device_channel_finish(found_dev)) {
+                    cJSON_DeleteItemFromObjectCaseSensitive(found_dev, "channelFinishCommand");
                 }
 
                 /* inputSwitching must be updated before inputs so entries without a command can validate against it */

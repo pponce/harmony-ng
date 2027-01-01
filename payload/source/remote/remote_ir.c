@@ -368,7 +368,7 @@ static uint8_t bound_action(int code_idx, uint32_t key_id, int value, int forced
 
 uint8_t remote_ir_key(uint16_t key_code, int value) {
     /* the device browser's keys are the device's: the Hub resolves those */
-    if (g_current_view == VIEW_DEVICE_BROWSER) return 0;
+    if (g_current_view == VIEW_DEVICE_BROWSER || g_current_view == VIEW_DEVICE_NUMPAD) return 0;
     const char *act = g_active_activity_id[0] ? g_active_activity_id : "-1";
     pthread_mutex_lock(&s_cfg_lock);
     int code = binding_find_locked(IR_RBIND_KEY, IR_RCTX_ACTIVITY, act, 12, key_code);

@@ -2384,6 +2384,9 @@ const nb: Catalog = {
     power: 'Strøm',
     always_on: 'Hold alltid på',
     always_on_detail: 'Huben slår den aldri på eller av når aktiviteter starter og slutter.',
+    keep_until_off: 'La stå på til alt slås av',
+    keep_until_off_detail:
+      'Etter første bruk forblir enheten på når du bytter aktivitet, til du slår av alt.',
     power_on_delay: 'Oppvarmingstid (ms)',
     power_on_delay_hint:
       'Hvor lenge huben venter etter å ha slått den på før den sender de neste kommandoene.',
@@ -2411,6 +2414,10 @@ const nb: Catalog = {
     inter_key_hint: 'Mellom to forskjellige kommandoer til denne enheten.',
     hold_inter_key: 'Mellom gjentakelser (ms)',
     hold_inter_key_hint: 'Mellom to sendinger av samme kommando, som når en tast holdes inne.',
+    channel_finish: 'Etter kanalnummeret',
+    channel_finish_hint:
+      'Velg kommandoen som sendes etter siste siffer i et kanalvalg eller en ny favoritt.',
+    channel_default: 'Bruk standard',
     press_repeats: 'Rammer etter den første',
     press_repeats_hint: 'Hvor mange ekstra infrarøde rammer et trykk sender. 3 hvis ikke angitt.',
     repeat_per_hold: 'Ett steg per hold',
@@ -2640,6 +2647,11 @@ const nb: Catalog = {
     pages_used: 'Sider i bruk',
     more_icons: 'Flere ikoner',
     icon: 'Ikon',
+    power_timing: 'Strøminnstillinger for {name}',
+    power_wait: 'Ekstra ventetid ved start (ms)',
+    power_wait_hint: 'Vent etter at enheten starter. Ingen ventetid hvis den allerede er i bruk.',
+    off_order: 'Rekkefølge ved avslåing',
+    off_order_hint: 'Lavere tall først. Med 0 brukes plassen i startrekkefølgen.',
     power_order: 'Påslåingsrekkefølge',
     no_devices: 'Ingen enheter ennå: legg dem til nedenfor.',
     add_devices: 'Legg til enheter',

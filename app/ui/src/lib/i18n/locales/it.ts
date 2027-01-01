@@ -2392,6 +2392,9 @@ const it: Catalog = {
     always_on: 'Tieni sempre acceso',
     always_on_detail:
       'L’Hub non lo accende né lo spegne mai all’inizio e alla fine delle attività.',
+    keep_until_off: 'Lascia acceso fino allo spegnimento generale',
+    keep_until_off_detail:
+      'Dopo il primo utilizzo, il dispositivo resta acceso tra le attività fino allo spegnimento generale.',
     power_on_delay: 'Tempo di riscaldamento (ms)',
     power_on_delay_hint:
       'Quanto attende l’Hub dopo l’accensione prima di inviare i comandi successivi.',
@@ -2420,6 +2423,10 @@ const it: Catalog = {
     hold_inter_key: 'Tra ripetizioni (ms)',
     hold_inter_key_hint:
       'Tra due invii dello stesso comando, come quando un tasto è tenuto premuto.',
+    channel_finish: 'Dopo il numero del canale',
+    channel_finish_hint:
+      'Scegli il comando da inviare dopo l’ultima cifra di un canale o di un nuovo preferito.',
+    channel_default: 'Usa predefinito',
     press_repeats: 'Trame dopo la prima',
     press_repeats_hint: 'Quante trame infrarosse in più invia una pressione. 3 se non impostato.',
     repeat_per_hold: 'Un passo per pressione prolungata',
@@ -2652,6 +2659,13 @@ const it: Catalog = {
     pages_used: 'Pagine in uso',
     more_icons: 'Altre icone',
     icon: 'Icona',
+    power_timing: 'Alimentazione di {name}',
+    power_wait: 'Attesa aggiuntiva in avvio (ms)',
+    power_wait_hint:
+      'Attendi dopo l’avvio del dispositivo. Se è già in uso, l’attesa viene saltata.',
+    off_order: 'Ordine di spegnimento',
+    off_order_hint:
+      'Prima i numeri più bassi. Con 0 si usa la posizione nell’ordine di accensione.',
     power_order: 'Ordine di accensione',
     no_devices: 'Ancora nessun dispositivo: aggiungili qui sotto.',
     add_devices: 'Aggiungi dispositivi',

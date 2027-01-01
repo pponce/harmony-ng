@@ -12,6 +12,7 @@
     showFailure,
     type SnackbarService,
   } from '../../../lib/components/snackbar.svelte.js';
+  import SelectField from '../../../lib/components/SelectField.svelte';
   import Stepper from '../../../lib/components/Stepper.svelte';
   import Suggestion from '../../../lib/components/Suggestion.svelte';
   import SwitchRow from '../../../lib/components/SwitchRow.svelte';
@@ -19,7 +20,8 @@
   import { getRouter, guardUnsavedChanges } from '../../../lib/router/router.svelte';
   import type { ScreenProps } from '../../../lib/router/routes';
   import { appHubHttp, appInventory } from '../../../lib/services/app-hub';
-  import { saveDevice } from '../../../lib/services/devices';
+  import { macroTargets } from '../../../lib/services/commands';
+  import { commandOf, saveDevice } from '../../../lib/services/devices';
   import { getHub, type HubStore } from '../../../lib/services/hub.svelte';
   import type { HubHttpClient } from '../../../lib/services/http';
   import type { InventoryStore } from '../../../lib/services/inventory.svelte';
@@ -93,6 +95,9 @@
   let pluginReads = 0;
 
   const kinds = $derived(base && deviceKinds(base));
+  const channelTargets = $derived(macroTargets((base?.commands ?? []).map(commandOf)));
+  const channelCommands = $derived([...new Set(channelTargets.map((cmd) => cmd.name))]);
+  const hasDigits = $derived(channelCommands.some((name) => /^(number)?[0-9]$/i.test(name)));
   const changes = $derived(base && form ? formChanges(base, form, inventory.devices) : {});
   const dirty = $derived(Object.keys(changes).length > 0);
   const problem = $derived(base && form ? formProblem(base, form) : null);
@@ -235,6 +240,19 @@
           {@render delay('interDeviceDelay', 'inter_device')}
           {@render delay('interKeyDelay', 'inter_key')}
           {#if !kinds.ha}{@render delay('holdInterKeyDelay', 'hold_inter_key')}{/if}
+          {#if !kinds.ha && (hasDigits || form.channelFinishCommand)}
+            <li class="field">
+              <SelectField
+                label={t('device_settings.channel_finish')}
+                hint={t('device_settings.channel_finish_hint')}
+                options={[
+                  { value: '', label: t('device_settings.channel_default') },
+                  ...channelCommands.map((name) => ({ value: name, label: name })),
+                ]}
+                bind:value={form.channelFinishCommand}
+              />
+            </li>
+          {/if}
           {#if kinds.ir}
             <li class="field">
               <Stepper

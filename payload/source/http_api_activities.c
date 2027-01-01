@@ -1403,6 +1403,25 @@ int http_api_activities_handle(int client_fd, const char *method, const char *cl
             char vwhy[STEP_WHY_SIZE];
             const char *vprob = sequence_check(enter_steps, "startSequence", vwhy) != 0 ||
                                 sequence_check(leave_steps, "stopSequence", vwhy) != 0 ? vwhy : NULL;
+            cJSON *rules = cJSON_GetObjectItemCaseSensitive(params, "powerRules");
+            if (rules && (!cJSON_IsArray(rules) || cJSON_GetArraySize(rules) > MAX_IR_DEVICES))
+                vprob = "powerRules must be an array with at most one rule per device";
+            const cJSON *r;
+            cJSON_ArrayForEach(r, rules) {
+                if (vprob) break;
+                const char *did = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(r, "deviceId"));
+                const cJSON *off = cJSON_GetObjectItemCaseSensitive(r, "offOrder");
+                const cJSON *wait = cJSON_GetObjectItemCaseSensitive(r, "waitMs");
+                if (!did || !*did || strlen(did) > 31 ||
+                    (off && (!cJSON_IsNumber(off) || off->valuedouble != off->valueint || off->valueint < 0 || off->valueint > 65535)) ||
+                    (wait && (!cJSON_IsNumber(wait) || wait->valuedouble != wait->valueint || wait->valueint < 0 || wait->valueint > 120000))) {
+                    vprob = "invalid powerRules deviceId, offOrder or waitMs";
+                    break;
+                }
+                for (const cJSON *prev = rules->child; prev != r; prev = prev->next)
+                    if (!strcmp(did, cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(prev, "deviceId"))))
+                        vprob = "duplicate powerRules deviceId";
+            }
             if (vprob) {
                 cJSON_Delete(dev_ids_arr);
                 cJSON_Delete(enter_steps);
@@ -1524,6 +1543,19 @@ int http_api_activities_handle(int client_fd, const char *method, const char *cl
                         if (p_page->valuestring[0]) cJSON_AddStringToObject(matched, "page", p_page->valuestring);
                     }
 
+                    if (rules) {
+                        cJSON_DeleteItemFromObjectCaseSensitive(matched, "powerRules");
+                        cJSON_AddItemToObject(matched, "powerRules", cJSON_DetachItemViaPointer(params, rules));
+                    }
+                    cJSON *saved_rules = cJSON_GetObjectItemCaseSensitive(matched, "powerRules");
+                    for (cJSON *rule = saved_rules ? saved_rules->child : NULL, *next; rule; rule = next) {
+                        next = rule->next;
+                        const char *did = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(rule, "deviceId"));
+                        const cJSON *id;
+                        cJSON_ArrayForEach(id, dev_ids_arr)
+                            if (did && cJSON_IsString(id) && !strcmp(id->valuestring, did)) break;
+                        if (!id) cJSON_Delete(cJSON_DetachItemViaPointer(saved_rules, rule));
+                    }
                     /* Partial edits from older clients keep targets for participating devices. */
                     if (targets) {
                         cJSON_DeleteItemFromObjectCaseSensitive(matched, "inputTargets");

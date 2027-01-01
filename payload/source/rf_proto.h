@@ -606,6 +606,9 @@ static inline int rf_plugin_id_valid(const char *id) {
 #define RF_BTN_WIDTH_THIRD         0x02  /* 33% width */
 #define RF_BTN_FLAG_ICON_ONLY      0x04  /* hide text label when icon is present */
 #define RF_BTN_FLAG_CONFIRM        0x08  /* require second tap/press within 4s to execute */
+/* Only for device rows in RF_MSG_DEVICE_CMD_ICONS. */
+#define RF_DEV_FLAG_NUMPAD         0x40  /* opens the browsed device's keypad locally */
+#define RF_DEV_ROW_FLAGS           (RF_BTN_FLAG_ICON_ONLY | RF_BTN_FLAG_CONFIRM | RF_DEV_FLAG_NUMPAD)
 #define RF_BTN_FLAG_HAS_LONG       0x10  /* button has a longPress binding */
 #define RF_BTN_FLAG_HAS_DOUBLE     0x20  /* button has a doublePress binding */
 

@@ -142,6 +142,7 @@ STOCK_GESTURE_REMOVED = 4  # ButtonState of a gesture the user cleared on the re
 # The config push carries 255 entries per remote (RF_BUTTON_LIST_MAX in rf_proto.h); room is kept
 # for the activity start/stop keys, so 240 of them are on-screen buttons (rf_button_list.c)
 SCREEN_BUTTONS_PER_REMOTE = 240
+DEVICE_PAGE_MAX = 255  # RF_MSG_DEVICE_CMD_CHUNK, independent of the activity list
 
 # Fallback map when a stock activity has no ButtonMap: hub button -> stock command names to try
 DEFAULT_BUTTON_COMMANDS: Dict[str, List[str]] = {
@@ -441,18 +442,19 @@ def _stock_action_steps(actions: Any, *, input_delays: bool = False) -> List[Dic
     """Convert stock IRPressAction lists (power, input) into harmony-ng Command steps."""
     steps: List[Dict[str, Any]] = []
     for a in sorted([x for x in actions or [] if isinstance(x, dict)], key=lambda x: _int(x.get("Order"), 0)):
-        if input_delays and a.get("__type") == "IRDelayAction":
-            # NG stores the wait on the preceding command, in milliseconds.
-            delay = _int(a.get("Delay"), 0)
-            if steps and delay > 0:
-                steps[-1]["delay"] += delay
+        if a.get("__type") == "IRDelayAction":
+            delay = min(120000, _int(a.get("Delay"), 0))
+            if input_delays and steps and delay > 0:
+                steps[-1]["delay"] = min(120000, steps[-1]["delay"] + delay)
+            elif not input_delays and delay > 0:
+                steps.append({"type": "Delay", "delay": delay, "order": len(steps)})
             continue
         cname = a.get("IRCommandName") or a.get("CommandName") or ""
         if not cname:
             continue
-        dur = a.get("Duration")
-        steps.append({"type": "Command", "command": cname, "delay": int(dur) if isinstance(dur, int) and dur > 0 else 0,
-                      "order": len(steps)})
+        dur = max(0, _int(a.get("Duration"), 0))
+        steps.append({"type": "Command", "command": cname, "delay": min(dur, 120000) if input_delays else 0,
+                      "order": len(steps), **({"hold": min(dur, 10000)} if dur and not input_delays else {})})
     return steps
 
 
@@ -487,6 +489,37 @@ def _command_named(commands: List[Dict[str, Any]], name: str) -> Optional[str]:
         if isinstance(cname, str) and _fold(cname) == want:
             return cname
     return None
+
+
+def _channel_finish_named(commands: List[Dict[str, Any]], name: Any) -> Optional[str]:
+    if not isinstance(name, str) or not name or len(name.encode("utf-8")) >= 128:
+        return None
+    for cmd in commands:
+        if isinstance(cmd, dict) and _fold(str(cmd.get("name") or "")) == _fold(name):
+            return None if _is_macro_command(cmd) or cmd.get("isMacro") is True else cmd["name"]
+    return None
+
+
+def _stock_channel_finish(item: Dict[str, Any], commands: List[Dict[str, Any]], name: str,
+                          warnings: List[str]) -> Optional[str]:
+    """Stock often stores an empty IR press as a placeholder. Never shorten a sequence."""
+    actions = _stock_feature(item, "ChannelTuningFeature").get("FinishActions")
+    if not isinstance(actions, list):
+        return None
+    finish = None
+    for a in actions:
+        if not isinstance(a, dict):
+            continue
+        cmd = a.get("IRCommandName") or a.get("CommandName") or ""
+        if a.get("__type") == "IRPressAction" and not cmd:
+            continue
+        if a.get("__type") == "IRPressAction" and finish is None and _int(a.get("Duration"), 0) == 0:
+            finish = _channel_finish_named(commands, cmd)
+            if finish:
+                continue
+        warnings.append(f"device '{name}': channel finish needs one available command without a hold, skipped")
+        return None
+    return finish
 
 
 def clean_device_inputs(inputs: Any, commands: List[Dict[str, Any]]) -> List[Dict[str, str]]:
@@ -804,12 +837,12 @@ def migrate_stock_devices(device_list_path: str, function_list_path: Optional[st
         if clean_type == "IR" and control_port == 0:
             control_port = 0x80
 
-        inter_device = _int(d.get("InterDeviceDelay"), 500)
-        inter_key = _int(d.get("InterKeyDelay"), 100)
-        hold_inter_key = _int(d.get("HoldInterKeyDelay"), 200)
-        default_inter = _int(d.get("DefaultInterDeviceDelay"), 500)
+        inter_device = _int(d.get("InterDeviceDelay"), 500, keep_zero=True)
+        inter_key = _int(d.get("InterKeyDelay"), 100, keep_zero=True)
+        hold_inter_key = _int(d.get("HoldInterKeyDelay"), 200, keep_zero=True)
+        default_inter = _int(d.get("DefaultInterDeviceDelay"), 500, keep_zero=True)
         power = _stock_feature(item, "PowerFeature")
-        power_on_delay = _int(power.get("PowerOnDelay") or d.get("PowerOnDelay"), 1500)
+        power_on_delay = _int(power.get("PowerOnDelay"), _int(d.get("PowerOnDelay"), 1500, keep_zero=True), keep_zero=True)
 
         bdaddr = d.get("BTAddress") or ""
 
@@ -889,7 +922,8 @@ def migrate_stock_devices(device_list_path: str, function_list_path: Optional[st
         # Stock switches a manual PlayStation 4 only when it has explicit power actions.
         manual = power.get("PowerTypeId") in (0, 3) and not (mdl == "PlayStation 4" and (p_on or p_off))
         is_always_on = bool(power.get("IsPowerAlwaysOn")) or manual
-        if toggle and not p_on and not p_off and toggle[0]["command"].lower() not in ("powertoggle", "power"):
+        if (not p_on and not p_off and any(st.get("command") for st in toggle)
+                and (len(toggle) > 1 or toggle[0].get("hold") or toggle[0]["command"].lower() not in ("powertoggle", "power"))):
             p_on, p_off = toggle, [dict(st) for st in toggle]
 
         dev_obj: Dict[str, Any] = {
@@ -906,6 +940,7 @@ def migrate_stock_devices(device_list_path: str, function_list_path: Optional[st
             "defaultInterDeviceDelay": default_inter,
             "powerOnDelay": power_on_delay,
             "isPowerAlwaysOn": is_always_on,
+            **({"keepUntilOff": True} if power.get("IsPoweredOnBetweenActivities") in (True, 1) else {}),
             "bdaddr": bdaddr,
             "btHost": bdaddr,
             "btAutoReconnect": 1 if is_bt else -1,
@@ -934,6 +969,9 @@ def migrate_stock_devices(device_list_path: str, function_list_path: Optional[st
             dev_obj["mqttTopic"] = "{base_topic}/button/{device}/{command}"
             dev_obj["mqttPulseMs"] = 1000
 
+        finish = _stock_channel_finish(item, clean_cmds, name, warnings)
+        if finish:
+            dev_obj["channelFinishCommand"] = finish
         inputs = stock_device_inputs(item, clean_cmds, name, warnings)
         if inputs:
             dev_obj["inputs"] = inputs
@@ -968,11 +1006,27 @@ def load_stock_device_inputs(device_list_path: Optional[str]) -> Dict[str, Dict[
 
 def _sorted_roles(a: Dict[str, Any]) -> List[Dict[str, Any]]:
     roles = [r for r in a.get("Roles") or [] if isinstance(r, dict)]
-    return sorted(roles, key=lambda r: _int(r.get("PowerOnOrder") or r.get("order"), 999))
+    return sorted(roles, key=lambda r: _int(r.get("PowerOnOrder"), _int(r.get("order"), 999, True), True))
 
 
 def _role_device(r: Dict[str, Any]) -> str:
     return str(r.get("DeviceId-") or r.get("DeviceId") or r.get("deviceId") or "").strip()
+
+
+def _power_rules(roles: Any, device_ids: List[str]) -> Dict[str, Any]:
+    """A device can fill several roles. Apply its wait once per activity."""
+    rules: Dict[str, Dict[str, Any]] = {}
+    for role in roles if isinstance(roles, list) else []:
+        if not isinstance(role, dict):
+            continue
+        did = _role_device(role)
+        if did not in device_ids:
+            continue
+        for field, key, limit in (("PowerOffOrder", "offOrder", 65535), ("NextDevicePowerOnDelay", "waitMs", 120000)):
+            value = _int(role.get(field, role.get(key)), 0)
+            if value > 0:
+                rules.setdefault(did, {"deviceId": did}).setdefault(key, min(value, limit))
+    return {"powerRules": list(rules.values())} if rules else {}
 
 
 def _input_macro(dev: Optional[Dict[str, Any]], iname: str) -> Optional[str]:
@@ -1129,11 +1183,10 @@ def migrate_stock_activities(activity_list_path: str, device_list_path: Optional
         icon = a.get("Icon") or resolve_activity_icon(name, disp_type)
 
         # deviceIds: sort roles by PowerOnOrder
-        roles = a.get("Roles") or []
-        sorted_roles = sorted(roles, key=lambda r: _int(r.get("PowerOnOrder") or r.get("order"), 999))
+        sorted_roles = _sorted_roles(a)
         dev_ids = []
         for r in sorted_roles:
-            did = str(r.get("DeviceId-") or r.get("DeviceId") or r.get("deviceId") or "").strip()
+            did = _role_device(r)
             if did and did not in dev_ids:
                 dev_ids.append(did)
 
@@ -1195,6 +1248,7 @@ def migrate_stock_activities(activity_list_path: str, device_list_path: Optional
             "icon": icon,
             "order": order,
             "deviceIds": dev_ids,
+            **_power_rules(sorted_roles, dev_ids),
             "startSequence": norm_start,
             "stopSequence": norm_stop
         })
@@ -1414,7 +1468,7 @@ def generate_stock_remote_maps(map_list_path: str, devices_obj: Dict[str, Any], 
     """Convert the stock MapList.json ButtonMaps into hub_rf remote maps, one per stock remote.
 
     Activity maps become activities -> id -> button, device maps (device browser) become
-    devices -> id -> button, an activity's screen buttons become its screen_buttons list, except
+    devices -> id -> button and its ordered screen_buttons. An activity's screen_buttons exclude
     its number pad buttons (FunctionGroupType 2, commands 0-9, the dash and Enter: see
     STOCK_NUMPAD_KEYS), which bind its keys Number0..Number9, NumberPlus and NumberEnter. A
     remote's Root map (the keys with nothing running) becomes the "-1" entry, and a key that
@@ -1464,12 +1518,26 @@ def generate_stock_remote_maps(map_list_path: str, devices_obj: Dict[str, Any], 
         numpad: List[Tuple[str, Dict[str, Any], Tuple[Tuple[int, int], Dict[str, Any]]]] = []
         root_commands = 0
 
+        def device_pad(b: Any) -> bool:
+            if kind != "Device" or not isinstance(b, dict) or b.get("__type") != "SoftRemoteButton":
+                return False
+            act = b.get("ButtonAction")
+            return (isinstance(act, dict) and act.get("__type") == "ButtonClientAction"
+                    and act.get("ActionName") == "Numpad")
+
+        has_device_pad = any(device_pad(b) for b in bm.get("Buttons") or [])
         for pos, b in enumerate(bm.get("Buttons") or []):
             if not isinstance(b, dict):
                 continue
             btype = b.get("__type")
             if btype == "GestureRemoteButton":
                 _import_gesture(b, kind, label, target, devs, dev_map, act_map, dropped, warnings)
+                continue
+            if device_pad(b):
+                # The shortcut shares the main menu's positions despite being in group 36.
+                menu = b.get("MenuItem") or {}
+                soft.append(((0, _int(menu.get("IndexInMenu"), 0), pos),
+                             {"action": "open_page", "page": "numpad", "label": str(b.get("TextOnRemote") or "123")[:32]}))
                 continue
             short_raw = b.get("ButtonAction")
             long_raw = b.get("ButtonLongPressAction")
@@ -1507,7 +1575,7 @@ def generate_stock_remote_maps(map_list_path: str, devices_obj: Dict[str, Any], 
                     continue
                 target[hub_key] = entry
             elif btype == "SoftRemoteButton":
-                if kind != "Activity":
+                if kind == "Root" or (kind == "Device" and not cmd):
                     continue
                 act = short_raw or {}
                 group = _int(b.get("FunctionGroupType"), 0)
@@ -1516,9 +1584,13 @@ def generate_stock_remote_maps(map_list_path: str, devices_obj: Dict[str, Any], 
                 # the position in the map is the last sort key: buttons of one group and index keep
                 # the map's order, also one that goes back to the screen after the loop
                 fallback_cmd = cmd or (long_e or dbl_e or {}).get("command") or ""
+                limit = 32 if kind == "Device" else 12
                 on_screen = ((group, _int(menu.get("IndexInMenu"), 0), pos),
-                             dict(entry, label=str(b.get("TextOnRemote") or fallback_cmd)[:12]))
-                if group == STOCK_NUMPAD_GROUP and pad_key:
+                             dict(entry, label=str(b.get("TextOnRemote") or fallback_cmd)[:limit]))
+                if has_device_pad and not pad_key:
+                    # A pad key can name a different command, e.g. NumberPlus sends Clear.
+                    pad_key = STOCK_NUMPAD_KEYS.get(str(b.get("TextOnRemote") or "").lower())
+                if (kind == "Activity" or has_device_pad) and group == STOCK_NUMPAD_GROUP and pad_key:
                     numpad.append((pad_key, entry, on_screen))
                 else:
                     soft.append(on_screen)
@@ -1546,7 +1618,14 @@ def generate_stock_remote_maps(map_list_path: str, devices_obj: Dict[str, Any], 
             target["startPage"] = "numpad"
         if soft:
             soft.sort(key=lambda x: x[0])
-            rmap["_screen"][ctx] = [e for _, e in soft]
+            if kind == "Device":
+                # No array means show all device commands. Never replace that fallback with [].
+                if len(soft) > DEVICE_PAGE_MAX:
+                    warnings.append(f"device {ctx}: {len(soft)} screen buttons, kept the first {DEVICE_PAGE_MAX}")
+                target["screen_buttons"] = [e for _, e in soft[:DEVICE_PAGE_MAX]]
+                rmap["_device_count"] = rmap.get("_device_count", 0) + len(soft)
+            else:
+                rmap["_screen"][ctx] = [e for _, e in soft]
         if not target and not soft:
             # A map with nothing left to import (empty, or every button skipped above) counts as
             # none: an activity then gets the default keys (_complete_remote_map()), and an
@@ -1572,6 +1651,7 @@ def generate_stock_remote_maps(map_list_path: str, devices_obj: Dict[str, Any], 
         # The pad keys came from screen buttons: they count, so that the touchscreen remote keeps
         # slot 1 also when its only screen buttons were the number pad
         rmap["_screen_count"] = sum(len(v) for v in screen.values()) + rmap.pop("_pad_count", 0)
+        rmap["_screen_count"] += rmap.pop("_device_count", 0)
         rmap["remote"] = f"Stock remote {rid}"
         maps.append(rmap)
     maps.sort(key=lambda r: -r["_screen_count"])
@@ -1820,12 +1900,13 @@ def sanitize_devices_json(devices_obj: Dict[str, Any]) -> Dict[str, Any]:
             "model": d.get("model") or d.get("Model") or "",
             "controlPort": _int(d.get("controlPort"), 7),
             "icon": d.get("icon") or "",
-            "interDeviceDelay": _int(d.get("interDeviceDelay"), 500),
-            "interKeyDelay": _int(d.get("interKeyDelay"), 100),
-            "holdInterKeyDelay": _int(d.get("holdInterKeyDelay"), 200),
-            "defaultInterDeviceDelay": _int(d.get("defaultInterDeviceDelay"), 500),
-            "powerOnDelay": _int(d.get("powerOnDelay"), 1500),
+            "interDeviceDelay": _int(d.get("interDeviceDelay"), 500, keep_zero=True),
+            "interKeyDelay": _int(d.get("interKeyDelay"), 100, keep_zero=True),
+            "holdInterKeyDelay": _int(d.get("holdInterKeyDelay"), 200, keep_zero=True),
+            "defaultInterDeviceDelay": _int(d.get("defaultInterDeviceDelay"), 500, keep_zero=True),
+            "powerOnDelay": _int(d.get("powerOnDelay"), 1500, keep_zero=True),
             "isPowerAlwaysOn": bool(d.get("isPowerAlwaysOn")),
+            **({"keepUntilOff": True} if d.get("keepUntilOff") is True else {}),
             "bdaddr": d.get("bdaddr") or d.get("btHost") or "",
             "btHost": d.get("bdaddr") or d.get("btHost") or "",
             "btAutoReconnect": _int(d.get("btAutoReconnect"), 1, keep_zero=True),
@@ -1892,6 +1973,9 @@ def sanitize_devices_json(devices_obj: Dict[str, Any]) -> Dict[str, Any]:
             clean_dev["mqttEnabled"] = True
             clean_dev["mqttTopic"] = d.get("mqttTopic") or "{base_topic}/button/{device}/{command}"
             clean_dev["mqttPulseMs"] = _int(d.get("mqttPulseMs"), 1000)
+        finish = _channel_finish_named(clean_dev["commands"], d.get("channelFinishCommand"))
+        if finish:
+            clean_dev["channelFinishCommand"] = finish
         inputs = clean_device_inputs(d.get("inputs"), clean_dev["commands"])
         if inputs:
             clean_dev["inputs"] = inputs
@@ -2025,6 +2109,7 @@ def sanitize_activities_json(activities_obj: Dict[str, Any]) -> Tuple[Dict[str, 
             "icon": a.get("icon") or resolve_activity_icon(a.get("name") or "", a.get("type") or ""),
             "order": _int(a.get("order"), 0),
             "deviceIds": [str(did) for did in a.get("deviceIds", [])],
+            **_power_rules(a.get("powerRules"), [str(did) for did in a.get("deviceIds", [])]),
             "startSequence": norm_start,
             "stopSequence": norm_stop
         })

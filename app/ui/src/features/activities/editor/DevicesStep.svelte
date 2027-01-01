@@ -7,6 +7,7 @@
   import IconButton from '../../../lib/components/IconButton.svelte';
   import ListGroup from '../../../lib/components/ListGroup.svelte';
   import ListRow from '../../../lib/components/ListRow.svelte';
+  import Stepper from '../../../lib/components/Stepper.svelte';
   import SectionLabel from '../../../lib/components/SectionLabel.svelte';
   import { t, type MessageKey } from '../../../lib/i18n/index.svelte';
   import { phosphorPaths } from '../../../lib/icons/phosphor';
@@ -44,7 +45,19 @@
   const others = $derived(devices.filter((device) => !draft.deviceIds.includes(device.id)));
   const byId = (id: string): Device | undefined => devices.find((device) => device.id === id);
 
+  function setRule(id: string, key: 'offOrder' | 'waitMs', value: number): void {
+    const rules = draft.powerRules ?? [];
+    const rule = { ...rules.find((item) => item.deviceId === id), deviceId: id };
+    if (value) rule[key] = value;
+    else delete rule[key];
+    const others = rules.filter((item) => item.deviceId !== id);
+    draft.powerRules = rule.offOrder || rule.waitMs ? [...others, rule] : others;
+  }
+
   function remove(id: string): void {
+    if (draft.powerRules) {
+      draft.powerRules = draft.powerRules.filter((rule) => rule.deviceId !== id);
+    }
     const device = byId(id);
     draft.deviceIds = draft.deviceIds.filter((candidate) => candidate !== id);
     // Its input goes with it: no input is set on a device the activity does not use.
@@ -93,6 +106,29 @@
             </IconButton>
           {/snippet}
         </ListRow>
+        {#if device}
+          {@const rule = draft.powerRules?.find((item) => item.deviceId === id)}
+          <li class="timing">
+            <details>
+              <summary>{t('activity_editor.power_timing', { name: device.name })}</summary>
+              <Stepper
+                label={t('activity_editor.power_wait')}
+                hint={t('activity_editor.power_wait_hint')}
+                value={rule?.waitMs ?? 0}
+                max={120000}
+                step={50}
+                onchange={(value) => setRule(id, 'waitMs', value)}
+              />
+              <Stepper
+                label={t('activity_editor.off_order')}
+                hint={t('activity_editor.off_order_hint')}
+                value={rule?.offOrder ?? 0}
+                max={65535}
+                onchange={(value) => setRule(id, 'offOrder', value)}
+              />
+            </details>
+          </li>
+        {/if}
       {/each}
     </ListGroup>
   {/if}
@@ -121,6 +157,15 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
+  }
+
+  .timing {
+    padding: var(--space-3);
+  }
+
+  summary {
+    cursor: pointer;
+    color: var(--text-variant);
   }
 
   .empty {

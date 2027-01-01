@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include "channel_tuning.h"
 #include "bt_adapters.h"
 #include "config_sanitize.h"
 #include "step_value.h"
@@ -1022,7 +1023,7 @@ static void ha_keep(const cJSON *src, cJSON *dst, const char *const *keys) {
 static cJSON *sanitize_ha_device(const cJSON *src, const char *id, int *changed, int for_import) {
     static const char *const dev_keys[] = {
         "name", "type", "source", "group", "area", "stateSource", "ha", "icon", "hideOnRemote",
-        "hideInDevicesTab", "isPowerAlwaysOn", "powerOnDelay", "interDeviceDelay", "interKeyDelay",
+        "hideInDevicesTab", "keepUntilOff", "isPowerAlwaysOn", "powerOnDelay", "interDeviceDelay", "interKeyDelay",
         "powerOnSequence", "powerOffSequence", "linkedDevices", NULL
     };
     static const char *const cmd_keys[] = {
@@ -1648,6 +1649,8 @@ static int sanitize_devices_json_impl(cJSON *root, int for_import) {
         if (pod > POWER_ON_DELAY_MAX_MS) pod = POWER_ON_DELAY_MAX_MS;
         cJSON_AddNumberToObject(cdev, "powerOnDelay", pod >= 0 ? pod : 1500);
 
+        if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(src_d, "keepUntilOff")))
+            cJSON_AddTrueToObject(cdev, "keepUntilOff");
         cJSON *jpao = cJSON_GetObjectItemCaseSensitive(src_d, "isPowerAlwaysOn");
         int pao = (jpao && (cJSON_IsTrue(jpao) || (cJSON_IsNumber(jpao) && jpao->valuedouble > 0) ||
                    (cJSON_IsString(jpao) && (strcmp(jpao->valuestring, "1") == 0 || strcasecmp(jpao->valuestring, "true") == 0))));
@@ -2071,6 +2074,11 @@ static int sanitize_devices_json_impl(cJSON *root, int for_import) {
                 changed = 1;
             }
         }
+
+        const char *finish = channel_finish_named(clean_cmds, cJSON_GetStringValue(
+            cJSON_GetObjectItemCaseSensitive(src_d, "channelFinishCommand")));
+        if (finish) cJSON_AddStringToObject(cdev, "channelFinishCommand", finish);
+        else if (cJSON_HasObjectItem(src_d, "channelFinishCommand")) changed = 1;
 
         /* Inputs (3.2, design 5), checked against the commands as stored: an entry that cannot be
          * stored (a hand-edited file, a deleted command) is left out with one log line, never the

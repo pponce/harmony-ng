@@ -30,7 +30,7 @@ static int s_failures = 0;
     else { printf("  [FAIL] %s\n", msg); s_failures++; } \
 } while (0)
 
-typedef struct { uint16_t key; uint8_t state; } key_frame_t;
+typedef struct { uint16_t key; uint8_t state; char device[5]; } key_frame_t;
 
 /* The key frames written since the last call */
 static int drain(key_frame_t *out, int max) {
@@ -38,7 +38,10 @@ static int drain(key_frame_t *out, int max) {
     int n = 0;
     while (read(s_rx_fd, f, sizeof(f)) == (ssize_t)sizeof(f)) {
         if (f[5] != RF_MSG_BUTTON_PRESS) continue;
-        if (n < max) out[n++] = (key_frame_t){ (uint16_t)((f[7] << 8) | f[8]), f[9] };
+        if (n < max) {
+            out[n] = (key_frame_t){ (uint16_t)((f[7] << 8) | f[8]), f[9], "" };
+            memcpy(out[n++].device, &f[27], 4);
+        }
     }
     return n;
 }
@@ -346,6 +349,34 @@ int main(void) {
     render_frame();
     g_current_view = VIEW_DEVICE_BROWSER;
     g_browse_dev = 0;
+    render_frame();
+    /* A page shortcut is navigation even with no activity. Verify the RF context on both edges. */
+    int first = saved_cmds;
+    uint8_t icons[25] = {0, 0, 1, 0, 0, RF_DEV_FLAG_NUMPAD};
+    rf_frame_t icon_frame;
+    rf_build_frame(&icon_frame, 1, RF_MSG_DEVICE_CMD_ICONS, 70, 0, icons, 25);
+    handle_hub_frame_remote(&icon_frame);
+    g_is_syncing_config = false; /* the one-frame push is complete */
+    drain(kf, 16);
+    device_browser_activate(0);
+    CHECK(g_current_view == VIEW_DEVICE_NUMPAD, "a device keypad opens without a running activity");
+    key_centre(4, &x, &y);
+    touch(x, y, x, y);
+    n = drain(kf, 16);
+    CHECK(n == 2 && kf[0].key == 0x22 && kf[0].state == 1 && kf[1].state == 0 &&
+          kf[0].device[0] && !strcmp(kf[0].device, g_rf_devices[0].id) && !strcmp(kf[1].device, kf[0].device),
+          "device digits reach the browsed device on press and release");
+    touch(60, 150, 200, 150);
+    CHECK(g_current_view == VIEW_DEVICE_BROWSER && g_browse_dev == 0, "swipe back keeps the device page");
+    snprintf(g_active_activity_id, sizeof(g_active_activity_id), "40001");
+    device_browser_activate(0);
+    numpad_press(11);
+    n = drain(kf, 16);
+    CHECK(n == 2 && kf[0].key == 0x28 && !strcmp(kf[0].device, g_rf_devices[0].id),
+          "Enter keeps the device context during another activity");
+    CHECK(ui_go_back() && g_current_view == VIEW_DEVICE_BROWSER, "device keypad goes back to its page");
+    snprintf(g_active_activity_id, sizeof(g_active_activity_id), "-1");
+    g_rf_dev_cmds[first].flags = 0;
     render_frame();
     int plain_y = browser_list_y();
     g_receiver.shown = true;

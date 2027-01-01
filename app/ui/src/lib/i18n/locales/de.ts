@@ -2431,6 +2431,9 @@ const de: Catalog = {
     power: 'Ein/Aus',
     always_on: 'Immer eingeschaltet lassen',
     always_on_detail: 'Der Hub schaltet es beim Start und Ende von Aktivitäten nie ein oder aus.',
+    keep_until_off: 'Bis zum Ausschalten aller Geräte eingeschaltet lassen',
+    keep_until_off_detail:
+      'Nach der ersten Verwendung bleibt das Gerät bei Aktivitätswechseln an, bis Sie alle Geräte ausschalten.',
     power_on_delay: 'Aufwärmzeit (ms)',
     power_on_delay_hint:
       'Wie lange der Hub nach dem Einschalten wartet, bevor er die nächsten Befehle sendet.',
@@ -2458,6 +2461,10 @@ const de: Catalog = {
     inter_key_hint: 'Zwischen zwei verschiedenen Befehlen an dieses Gerät.',
     hold_inter_key: 'Zwischen Wiederholungen (ms)',
     hold_inter_key_hint: 'Zwischen zwei Sendungen desselben Befehls, etwa bei gehaltener Taste.',
+    channel_finish: 'Nach der Kanaleingabe',
+    channel_finish_hint:
+      'Wähle den Befehl nach der letzten Ziffer einer Kanalwahl oder eines neuen Favoriten.',
+    channel_default: 'Standard verwenden',
     press_repeats: 'Rahmen nach dem ersten',
     press_repeats_hint: 'Wie viele Infrarotrahmen ein Druck zusätzlich sendet. Ohne Wert 3.',
     repeat_per_hold: 'Einmal pro Halten schalten',
@@ -2689,6 +2696,12 @@ const de: Catalog = {
     pages_used: 'Verwendete Seiten',
     more_icons: 'Weitere Symbole',
     icon: 'Symbol',
+    power_timing: 'Energieeinstellungen für {name}',
+    power_wait: 'Zusätzliche Wartezeit beim Start (ms)',
+    power_wait_hint:
+      'Nach dem Start dieses Geräts warten. Bei bereits verwendeten Geräten entfällt die Pause.',
+    off_order: 'Ausschaltreihenfolge',
+    off_order_hint: 'Kleinere Werte zuerst. Mit 0 gilt die Position in der Einschaltreihenfolge.',
     power_order: 'Einschaltreihenfolge',
     no_devices: 'Noch keine Geräte: Fügen Sie sie unten hinzu.',
     add_devices: 'Geräte hinzufügen',

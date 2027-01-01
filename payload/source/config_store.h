@@ -73,6 +73,7 @@ struct ir_device {
     struct ir_command *commands;
     int power_on_delay;
     int is_power_always_on;
+    int keep_until_off; /* Keep a participating device on through later activities. */
     int power_on_count;
     struct activity_step *power_on_steps;
     int power_off_count;
@@ -98,11 +99,17 @@ struct ir_inventory {
     struct ir_device devices[MAX_IR_DEVICES];
 };
 
+struct activity_power_rule {
+    int off_order; /* 0 follows the position in device_ids */
+    int wait_ms;   /* after this activity switches the device on */
+};
+
 struct activity_item {
     char id[32];
     char name[128];
     char type[64];
     int order;
+    struct activity_power_rule *power_rules; /* optional, indexed like device_ids */
     char (*device_ids)[32];                          /* heap [device_count] */
     int device_count;
     struct { char id[32], name[64]; } *input_targets; /* heap [input_count] */

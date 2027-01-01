@@ -39,6 +39,7 @@ typedef struct {
                        * 5.3; a discrete power off is always sent, for a state that lags) */
     uint8_t again;    /* off by a device-power job that has ended, without a toggle: hours can have passed,
                        * so its discrete power off is sent again (does no harm) */
+    uint8_t retained; /* still on after leaving an activity, until All Off */
     uint8_t used;     /* set by the builder: the activity the Hub is in uses the device */
 } orch_warm_t;
 void orch_build_set_warm(orch_warm_t *warm, size_t n);

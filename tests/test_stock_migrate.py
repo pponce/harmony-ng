@@ -149,6 +149,9 @@ FULL = {
             {**soft(2, MENU_TV, "Home", group=1), "TextOnRemote": "ééééééééééééééé"}]
          + [soft(i, AMP, "Mute", group=3) for i in range(150)]},
         {"ButtonMapIdentifier": "16417Activity20000002", "Buttons": [soft(i, AMP, "Mute") for i in range(130)]},
+        {"ButtonMapIdentifier": f"16417Device{MENU_TV}", "Buttons": [
+            {**soft(0, MENU_TV, "", group=36),
+             "ButtonAction": {"__type": "ButtonClientAction", "ActionName": "Numpad"}}]},
         {"ButtonMapIdentifier": f"16417Device{BOX}", "Buttons": [hard("Select", BOX, "Lock")]},
         {"ButtonMapIdentifier": "16417Device99", "Buttons": []},
     ]},
@@ -202,6 +205,8 @@ class SameAsTheTool(unittest.TestCase):
                          [("Input FM", 400), ("Home", 0), ("Nothing", 0), ("", 5000), ("Lock", 0)])
         labels = [b["label"] for b in hub["maps"][0]["activities"]["1"]["screen_buttons"]]
         self.assertEqual(labels[:2], ["Source HDMIé", "é" * 12])
+        self.assertEqual(hub["maps"][0]["devices"][tv["id"]]["screen_buttons"],
+                         [{"action": "open_page", "page": "numpad", "label": "123"}])
 
 
 def device(did, name, *commands, **more):

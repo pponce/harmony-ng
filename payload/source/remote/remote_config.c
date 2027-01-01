@@ -982,7 +982,7 @@ void load_rf_config(void) {
                     for (int m = 0; m < g_rf_dev_cmd_count; m++) {
                         if (g_rf_dev_cmds[m].dev_idx == g_rf_device_count && g_rf_dev_cmds[m].cmd_idx == (uint8_t)ci) {
                             g_rf_dev_cmds[m].icon_id = (uint16_t)(ji1->valueint & 0xFFFF);
-                            g_rf_dev_cmds[m].flags = (uint8_t)(ji2->valueint & (RF_BTN_FLAG_ICON_ONLY | RF_BTN_FLAG_CONFIRM));
+                            g_rf_dev_cmds[m].flags = (uint8_t)(ji2->valueint & RF_DEV_ROW_FLAGS);
                             break;
                         }
                     }
