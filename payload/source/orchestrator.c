@@ -205,6 +205,7 @@ static struct {
     uint64_t ready_ms;
     int on;
     uint8_t seq;
+    uint8_t retained;
     uint8_t link;
     uint8_t learned;
     uint8_t by_state;
@@ -3749,6 +3750,14 @@ static int plan_start(const orch_plan_t *p) {
     for (size_t i = 0; i < g_warm_n; i++) g_warm[i].learned = 0; /* the plan was built from it */
     for (size_t k = 0; k < g_hint_built; k++)
         if (g_hint[k].by_state && (g_hint[k].off || warm_find(g_hint[k].device_id) >= 0)) warm_from_state(&g_hint[k]);
+    /* Only a committed plan changes which devices stay on beyond this activity. */
+    for (size_t k = 0; k < g_hint_built; k++) {
+        const orch_warm_t *h = &g_hint[k];
+        if (!h->retained || h->off) continue;
+        int i = warm_find(h->device_id);
+        if (i < 0) i = warm_set(h->device_id, 1, 0);
+        if (i >= 0) g_warm[i].retained = g_warm[i].seq = 1;
+    }
     plan_note_devices(p);
     g_failed_steps = p->cut;
     if (orch_enqueue_steps(p->main, p->nmain) != 0) return -1;
@@ -4318,7 +4327,16 @@ static void job_count(const char *dev, uint32_t job, uint64_t up_ms) {
  * activity says. */
 static void warm_end(void) {
     if (g_queue_len || g_bg_len || g_device_job[0] || orch_is_busy() || g_queued_act[0] || g_left_act[0]) return;
-    g_warm_n = 0;
+    size_t retained = 0;
+    char current[sizeof(g_current_act)];
+    current_act_copy(current, sizeof(current));
+    if (strcmp(current, ORCH_POWEROFF_ID) != 0) {
+        for (size_t i = 0; i < g_warm_n; i++) {
+            if (!g_warm[i].retained || !g_warm[i].on) continue;
+            g_warm[retained++] = g_warm[i];
+        }
+    }
+    g_warm_n = retained;
     if_start_drop();
     for (int i = 0; i < ORCH_FLIGHT_MAX; i++)
         if (g_flight[i].job || g_flight[i].power_was < 0) g_flight[i].power_noted = 0;
@@ -4455,10 +4473,11 @@ static size_t warm_hint(orch_warm_t *hint) {
     size_t n = 0;
     for (size_t i = 0; i < g_warm_n && n < ORCH_WARM_MAX; i++) {
         const int again = g_warm[i].old && g_warm[i].discrete;
-        if (g_warm[i].on && (g_warm[i].job_state || again)) continue;
+        if (g_warm[i].on && !g_warm[i].retained && (g_warm[i].job_state || again)) continue;
         memset(&hint[n], 0, sizeof(hint[n]));
         snprintf(hint[n].device_id, sizeof(hint[n].device_id), "%.31s", g_warm[i].id);
         hint[n].seq = g_warm[i].seq;
+        hint[n].retained = g_warm[i].retained;
         hint[n].link = g_warm[i].link;
         hint[n].off = !g_warm[i].on;
         hint[n].by_state = g_warm[i].by_state;

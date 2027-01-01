@@ -1022,7 +1022,7 @@ static void ha_keep(const cJSON *src, cJSON *dst, const char *const *keys) {
 static cJSON *sanitize_ha_device(const cJSON *src, const char *id, int *changed, int for_import) {
     static const char *const dev_keys[] = {
         "name", "type", "source", "group", "area", "stateSource", "ha", "icon", "hideOnRemote",
-        "hideInDevicesTab", "isPowerAlwaysOn", "powerOnDelay", "interDeviceDelay", "interKeyDelay",
+        "hideInDevicesTab", "keepUntilOff", "isPowerAlwaysOn", "powerOnDelay", "interDeviceDelay", "interKeyDelay",
         "powerOnSequence", "powerOffSequence", "linkedDevices", NULL
     };
     static const char *const cmd_keys[] = {
@@ -1648,6 +1648,8 @@ static int sanitize_devices_json_impl(cJSON *root, int for_import) {
         if (pod > POWER_ON_DELAY_MAX_MS) pod = POWER_ON_DELAY_MAX_MS;
         cJSON_AddNumberToObject(cdev, "powerOnDelay", pod >= 0 ? pod : 1500);
 
+        if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(src_d, "keepUntilOff")))
+            cJSON_AddTrueToObject(cdev, "keepUntilOff");
         cJSON *jpao = cJSON_GetObjectItemCaseSensitive(src_d, "isPowerAlwaysOn");
         int pao = (jpao && (cJSON_IsTrue(jpao) || (cJSON_IsNumber(jpao) && jpao->valuedouble > 0) ||
                    (cJSON_IsString(jpao) && (strcmp(jpao->valuestring, "1") == 0 || strcasecmp(jpao->valuestring, "true") == 0))));

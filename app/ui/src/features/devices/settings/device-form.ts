@@ -106,6 +106,7 @@ export interface DeviceForm {
   repeatPerHold: boolean;
   powerOnDelay: number;
   isPowerAlwaysOn: boolean;
+  keepUntilOff: boolean;
   powerMode: PowerMode;
   /** The custom steps, kept while another mode is tried. */
   powerOnSequence: ActivityStep[];
@@ -342,6 +343,7 @@ export function deviceForm(device: Device): DeviceForm {
     repeatPerHold: device.repeatPerHold === true,
     powerOnDelay: device.powerOnDelay ?? HUB_DELAYS_MS.powerOnDelay,
     isPowerAlwaysOn: device.isPowerAlwaysOn === true,
+    keepUntilOff: device.keepUntilOff === true,
     powerMode: powerMode(device, powerOnSequence, powerOffSequence),
     powerOnSequence,
     powerOffSequence,
@@ -450,6 +452,7 @@ export function formChanges(
     'interKeyDelay',
     'powerOnDelay',
     'isPowerAlwaysOn',
+    'keepUntilOff',
     'hideOnRemote',
     'hideInDevicesTab',
   ] as const) {

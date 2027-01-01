@@ -2431,6 +2431,9 @@ const de: Catalog = {
     power: 'Ein/Aus',
     always_on: 'Immer eingeschaltet lassen',
     always_on_detail: 'Der Hub schaltet es beim Start und Ende von Aktivitäten nie ein oder aus.',
+    keep_until_off: 'Bis zum Ausschalten aller Geräte eingeschaltet lassen',
+    keep_until_off_detail:
+      'Nach der ersten Verwendung bleibt das Gerät bei Aktivitätswechseln an, bis Sie alle Geräte ausschalten.',
     power_on_delay: 'Aufwärmzeit (ms)',
     power_on_delay_hint:
       'Wie lange der Hub nach dem Einschalten wartet, bevor er die nächsten Befehle sendet.',
@@ -2689,6 +2692,12 @@ const de: Catalog = {
     pages_used: 'Verwendete Seiten',
     more_icons: 'Weitere Symbole',
     icon: 'Symbol',
+    power_timing: 'Energieeinstellungen für {name}',
+    power_wait: 'Zusätzliche Wartezeit beim Start (ms)',
+    power_wait_hint:
+      'Nach dem Start dieses Geräts warten. Bei bereits verwendeten Geräten entfällt die Pause.',
+    off_order: 'Ausschaltreihenfolge',
+    off_order_hint: 'Kleinere Werte zuerst. Mit 0 gilt die Position in der Einschaltreihenfolge.',
     power_order: 'Einschaltreihenfolge',
     no_devices: 'Noch keine Geräte: Fügen Sie sie unten hinzu.',
     add_devices: 'Geräte hinzufügen',

@@ -822,6 +822,7 @@ int load_ir_inventory(struct ir_inventory *inv) {
             dev->default_inter_device_delay = (didd && cJSON_IsNumber(didd)) ? didd->valueint : 500;
             const cJSON *pod = cJSON_GetObjectItemCaseSensitive(d, "powerOnDelay");
             dev->power_on_delay = (pod && cJSON_IsNumber(pod)) ? pod->valueint : 1500;
+            dev->keep_until_off = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(d, "keepUntilOff"));
             const cJSON *pao = cJSON_GetObjectItemCaseSensitive(d, "isPowerAlwaysOn");
             dev->is_power_always_on = (pao && (cJSON_IsTrue(pao) || (cJSON_IsNumber(pao) && pao->valueint > 0))) ? 1 : 0;
 
@@ -1082,6 +1083,7 @@ void free_activity_inventory(struct activity_inventory *inv) {
     if (!inv) return;
     if (inv->items) {
         for (int i = 0; i < inv->count; i++) {
+            free(inv->items[i].power_rules);
             free(inv->items[i].device_ids);
             free(inv->items[i].input_targets);
             free(inv->items[i].start_steps);
@@ -1218,6 +1220,26 @@ int load_activity_inventory(struct activity_inventory *inv) {
                 if (!act->device_ids) goto no_memory;
                 memcpy(act->device_ids, dev_scratch, (size_t)dcnt * sizeof(*act->device_ids));
                 act->device_count = dcnt;
+                const cJSON *rules = cJSON_GetObjectItemCaseSensitive(a, "powerRules");
+                if (cJSON_IsArray(rules) && rules->child) {
+                    act->power_rules = calloc((size_t)dcnt, sizeof(*act->power_rules));
+                    if (!act->power_rules) goto no_memory;
+                    const cJSON *rule;
+                    cJSON_ArrayForEach(rule, rules) {
+                        const char *did = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(rule, "deviceId"));
+                        if (!did) continue;
+                        for (int j = 0; j < dcnt; j++) {
+                            if (strcmp(did, act->device_ids[j])) continue;
+                            const cJSON *off = cJSON_GetObjectItemCaseSensitive(rule, "offOrder");
+                            const cJSON *wait = cJSON_GetObjectItemCaseSensitive(rule, "waitMs");
+                            if (cJSON_IsNumber(off) && off->valueint > 0 && off->valueint <= 65535)
+                                act->power_rules[j].off_order = off->valueint;
+                            if (cJSON_IsNumber(wait) && wait->valueint > 0 && wait->valueint <= 120000)
+                                act->power_rules[j].wait_ms = wait->valueint;
+                            break;
+                        }
+                    }
+                }
             }
 
             if (strcmp(act->id, inv->current_id) == 0 && act->name[0]) {

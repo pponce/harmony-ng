@@ -2427,6 +2427,9 @@ const fr: Catalog = {
     always_on: 'Toujours allumé',
     always_on_detail:
       'Le Hub ne l’allume ni ne l’éteint jamais au début et à la fin des activités.',
+    keep_until_off: 'Laisser allumé jusqu’à l’arrêt général',
+    keep_until_off_detail:
+      'Après sa première utilisation, l’appareil reste allumé entre les activités jusqu’à l’arrêt général.',
     power_on_delay: 'Temps de chauffe (ms)',
     power_on_delay_hint:
       'Le temps que le Hub attend après l’avoir allumé avant d’envoyer les commandes suivantes.',
@@ -2686,6 +2689,12 @@ const fr: Catalog = {
     pages_used: 'Pages utilisées',
     more_icons: 'Plus d’icônes',
     icon: 'Icône',
+    power_timing: 'Alimentation de {name}',
+    power_wait: 'Attente supplémentaire au démarrage (ms)',
+    power_wait_hint: 'Attendre après le démarrage de cet appareil, sauf s’il était déjà utilisé.',
+    off_order: 'Ordre d’arrêt',
+    off_order_hint:
+      'Les valeurs les plus basses passent en premier. Avec 0, la position suit l’ordre d’allumage.',
     power_order: 'Ordre d’allumage',
     no_devices: 'Aucun appareil pour l’instant : ajoutez-les ci-dessous.',
     add_devices: 'Ajouter des appareils',

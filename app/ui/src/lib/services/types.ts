@@ -1055,6 +1055,7 @@ export interface Device {
   /** A held infrared key steps once per hold of the remote instead of streaming (docs/API.md 3.2). */
   repeatPerHold?: boolean;
   isPowerAlwaysOn?: boolean;
+  keepUntilOff?: boolean;
   hideOnRemote?: boolean;
   hideInDevicesTab?: boolean;
   powerOnSequence?: ActivityStep[];
@@ -1220,6 +1221,7 @@ export interface Activity {
   order: number;
   isDefault?: boolean;
   deviceIds: string[];
+  powerRules?: { deviceId: string; offOrder?: number; waitMs?: number }[];
   /** Optional media device override: device id, `'none'`, or absent/empty for automatic. */
   mediaDevice?: string | null;
   startSequence: StoredSequence;

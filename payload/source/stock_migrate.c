@@ -1017,6 +1017,8 @@ static cJSON *convert_device(const cJSON *item, const char *id, const char *name
     put_num(dev, "defaultInterDeviceDelay", jint(get(d, "DefaultInterDeviceDelay"), 500));
     put_num(dev, "powerOnDelay", jint(get(power, "PowerOnDelay"), jint(get(d, "PowerOnDelay"), 1500)));
     put_bool(dev, "isPowerAlwaysOn", manual || cJSON_IsTrue(always) || (cJSON_IsNumber(always) && always->valuedouble != 0));
+    const cJSON *between = get(power, "IsPoweredOnBetweenActivities");
+    if (cJSON_IsTrue(between) || jint(between, 0) == 1) put_bool(dev, "keepUntilOff", 1);
     put_str(dev, "bdaddr", jstr(d, "BTAddress"));
     put_str(dev, "btHost", jstr(d, "BTAddress"));
     put_num(dev, "btAutoReconnect", is_bt ? 1 : -1);
@@ -1073,7 +1075,7 @@ static const char *activity_icon(const char *name, const char *type) {
 
 static int key_role(const cJSON *r, int pos) {
     (void)pos;
-    return jint_nz(r, "PowerOnOrder", jint_nz(r, "order", 999));
+    return jint(get(r, "PowerOnOrder"), jint(get(r, "order"), 999));
 }
 
 static int key_action(const cJSON *a, int pos) {
@@ -1243,10 +1245,29 @@ static cJSON *convert_activity(const cJSON *a, const char *id, const char *name,
     const char *icon = jstr(a, "Icon");
     cJSON *act = new_obj(), *ids = new_arr(), *start = new_arr(), *stop = new_arr();
     int n = 0;
+    cJSON *rules = new_arr();
     struct sorted *roles = sort_items(get(a, "Roles"), key_role, &n);
     for (int i = 0; i < n; i++) {
         char raw[48];
-        const char *did = mapped_device(roles[i].item, dev_map, raw, sizeof(raw));
+        const cJSON *role = roles[i].item;
+        const char *did = mapped_device(role, dev_map, raw, sizeof(raw));
+        int off = jint(get(role, "PowerOffOrder"), 0);
+        int wait = step_ms(jint(get(role, "NextDevicePowerOnDelay"), 0));
+        if (did && (off > 0 || wait)) {
+            cJSON *rule;
+            cJSON_ArrayForEach(rule, rules)
+                if (strcmp(jstr(rule, "deviceId"), did) == 0) break;
+            if (!rule) {
+                rule = new_obj();
+                put_str(rule, "deviceId", did);
+                if (off > 0) put_num(rule, "offOrder", off > 65535 ? 65535 : off);
+                if (wait) put_num(rule, "waitMs", wait);
+                push(rules, rule);
+            } else {
+                if (off > 0 && !get(rule, "offOrder")) put_num(rule, "offOrder", off > 65535 ? 65535 : off);
+                if (wait && !get(rule, "waitMs")) put_num(rule, "waitMs", wait);
+            }
+        }
         const cJSON *have;
         int seen = 0;
         cJSON_ArrayForEach(have, ids)
@@ -1265,6 +1286,8 @@ static cJSON *convert_activity(const cJSON *a, const char *id, const char *name,
     put_str(act, "icon", icon[0] ? icon : activity_icon(name, type));
     put_num(act, "order", jint_nz(a, "ActivityOrder", jint(get(a, "Order"), 0)));
     put(act, "deviceIds", ids);
+    if (cJSON_GetArraySize(rules)) put(act, "powerRules", rules);
+    else cJSON_Delete(rules);
     put(act, "startSequence", start);
     put(act, "stopSequence", stop);
     return act;

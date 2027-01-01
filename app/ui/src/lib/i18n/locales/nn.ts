@@ -2390,6 +2390,9 @@ const nn: Catalog = {
     power: 'Straum',
     always_on: 'Hald alltid på',
     always_on_detail: 'Huben slår ho aldri på eller av når aktivitetar startar og sluttar.',
+    keep_until_off: 'La stå på til alt blir slått av',
+    keep_until_off_detail:
+      'Etter første bruk står eininga på når du byter aktivitet, til du slår av alt.',
     power_on_delay: 'Oppvarmingstid (ms)',
     power_on_delay_hint:
       'Kor lenge huben ventar etter å ha slått ho på før han sender dei neste kommandoane.',
@@ -2648,6 +2651,11 @@ const nn: Catalog = {
     pages_used: 'Sider i bruk',
     more_icons: 'Fleire ikon',
     icon: 'Ikon',
+    power_timing: 'Strauminnstillingar for {name}',
+    power_wait: 'Ekstra ventetid ved start (ms)',
+    power_wait_hint: 'Vent etter at eininga startar. Inga ventetid om ho alt er i bruk.',
+    off_order: 'Rekkjefølgje ved avslåing',
+    off_order_hint: 'Lågare tal først. Med 0 blir plassen i startrekkjefølgja brukt.',
     power_order: 'Påslåingsrekkjefølgje',
     no_devices: 'Ingen einingar enno: legg dei til nedanfor.',
     add_devices: 'Legg til einingar',

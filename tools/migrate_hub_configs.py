@@ -908,6 +908,7 @@ def migrate_stock_devices(device_list_path: str, function_list_path: Optional[st
             "defaultInterDeviceDelay": default_inter,
             "powerOnDelay": power_on_delay,
             "isPowerAlwaysOn": is_always_on,
+            **({"keepUntilOff": True} if power.get("IsPoweredOnBetweenActivities") in (True, 1) else {}),
             "bdaddr": bdaddr,
             "btHost": bdaddr,
             "btAutoReconnect": 1 if is_bt else -1,
@@ -970,11 +971,27 @@ def load_stock_device_inputs(device_list_path: Optional[str]) -> Dict[str, Dict[
 
 def _sorted_roles(a: Dict[str, Any]) -> List[Dict[str, Any]]:
     roles = [r for r in a.get("Roles") or [] if isinstance(r, dict)]
-    return sorted(roles, key=lambda r: _int(r.get("PowerOnOrder") or r.get("order"), 999))
+    return sorted(roles, key=lambda r: _int(r.get("PowerOnOrder"), _int(r.get("order"), 999, True), True))
 
 
 def _role_device(r: Dict[str, Any]) -> str:
     return str(r.get("DeviceId-") or r.get("DeviceId") or r.get("deviceId") or "").strip()
+
+
+def _power_rules(roles: Any, device_ids: List[str]) -> Dict[str, Any]:
+    """A device can fill several roles. Apply its wait once per activity."""
+    rules: Dict[str, Dict[str, Any]] = {}
+    for role in roles if isinstance(roles, list) else []:
+        if not isinstance(role, dict):
+            continue
+        did = _role_device(role)
+        if did not in device_ids:
+            continue
+        for field, key, limit in (("PowerOffOrder", "offOrder", 65535), ("NextDevicePowerOnDelay", "waitMs", 120000)):
+            value = _int(role.get(field, role.get(key)), 0)
+            if value > 0:
+                rules.setdefault(did, {"deviceId": did}).setdefault(key, min(value, limit))
+    return {"powerRules": list(rules.values())} if rules else {}
 
 
 def _input_macro(dev: Optional[Dict[str, Any]], iname: str) -> Optional[str]:
@@ -1131,11 +1148,10 @@ def migrate_stock_activities(activity_list_path: str, device_list_path: Optional
         icon = a.get("Icon") or resolve_activity_icon(name, disp_type)
 
         # deviceIds: sort roles by PowerOnOrder
-        roles = a.get("Roles") or []
-        sorted_roles = sorted(roles, key=lambda r: _int(r.get("PowerOnOrder") or r.get("order"), 999))
+        sorted_roles = _sorted_roles(a)
         dev_ids = []
         for r in sorted_roles:
-            did = str(r.get("DeviceId-") or r.get("DeviceId") or r.get("deviceId") or "").strip()
+            did = _role_device(r)
             if did and did not in dev_ids:
                 dev_ids.append(did)
 
@@ -1197,6 +1213,7 @@ def migrate_stock_activities(activity_list_path: str, device_list_path: Optional
             "icon": icon,
             "order": order,
             "deviceIds": dev_ids,
+            **_power_rules(sorted_roles, dev_ids),
             "startSequence": norm_start,
             "stopSequence": norm_stop
         })
@@ -1828,6 +1845,7 @@ def sanitize_devices_json(devices_obj: Dict[str, Any]) -> Dict[str, Any]:
             "defaultInterDeviceDelay": _int(d.get("defaultInterDeviceDelay"), 500, keep_zero=True),
             "powerOnDelay": _int(d.get("powerOnDelay"), 1500, keep_zero=True),
             "isPowerAlwaysOn": bool(d.get("isPowerAlwaysOn")),
+            **({"keepUntilOff": True} if d.get("keepUntilOff") is True else {}),
             "bdaddr": d.get("bdaddr") or d.get("btHost") or "",
             "btHost": d.get("bdaddr") or d.get("btHost") or "",
             "btAutoReconnect": _int(d.get("btAutoReconnect"), 1, keep_zero=True),
@@ -2027,6 +2045,7 @@ def sanitize_activities_json(activities_obj: Dict[str, Any]) -> Tuple[Dict[str, 
             "icon": a.get("icon") or resolve_activity_icon(a.get("name") or "", a.get("type") or ""),
             "order": _int(a.get("order"), 0),
             "deviceIds": [str(did) for did in a.get("deviceIds", [])],
+            **_power_rules(a.get("powerRules"), [str(did) for did in a.get("deviceIds", [])]),
             "startSequence": norm_start,
             "stopSequence": norm_stop
         })

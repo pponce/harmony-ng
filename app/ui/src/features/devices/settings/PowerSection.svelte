@@ -87,6 +87,15 @@
         bind:checked={form.isPowerAlwaysOn}
       />
     </li>
+    {#if !form.isPowerAlwaysOn}
+      <li>
+        <SwitchRow
+          label={t('device_settings.keep_until_off')}
+          description={t('device_settings.keep_until_off_detail')}
+          bind:checked={form.keepUntilOff}
+        />
+      </li>
+    {/if}
     <li class="field">
       <Stepper
         label={t('device_settings.power_on_delay')}

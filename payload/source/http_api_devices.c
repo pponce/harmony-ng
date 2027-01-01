@@ -251,7 +251,7 @@ static int device_key_reserved(const char *key) {
     static const char *const reserved_dev_keys[] = {
         "id", "deviceId", "name", "type", "manufacturer", "model", "icon", "plugin", "config",
         "commands", "controlPort", "interDeviceDelay", "interKeyDelay", "holdInterKeyDelay",
-        "defaultInterDeviceDelay", "powerOnDelay", "pressMinRepeats", "repeatPerHold", "isPowerAlwaysOn", "mqttEnabled", "mqttTopic", "mqttPulseMs",
+        "defaultInterDeviceDelay", "powerOnDelay", "pressMinRepeats", "repeatPerHold", "keepUntilOff", "isPowerAlwaysOn", "mqttEnabled", "mqttTopic", "mqttPulseMs",
         "bdaddr", "btHost", "btAutoReconnect", "btReconnectDurationSec", "btReconnectDelaySec",
         "btTriggerDeviceId", "btTriggerCommandName", "btVendorId", "btProductId", "btName", "btAdapter", "btKeyHoldMs", "btKeepBond",
         "powerOnSequence", "powerOffSequence",
@@ -2547,6 +2547,14 @@ int http_api_devices_handle(int client_fd, const char *method, const char *clean
                     int val = cJSON_IsTrue(j_rph) || (cJSON_IsNumber(j_rph) && j_rph->valuedouble > 0) || (cJSON_IsString(j_rph) && (strcmp(j_rph->valuestring, "1") == 0 || strcasecmp(j_rph->valuestring, "true") == 0));
                     cJSON_DeleteItemFromObjectCaseSensitive(found_dev, "repeatPerHold");
                     if (val) cJSON_AddTrueToObject(found_dev, "repeatPerHold");
+                }
+
+                cJSON *keep = cJSON_GetObjectItemCaseSensitive(p, "keepUntilOff");
+                if (keep) {
+                    cJSON_DeleteItemFromObjectCaseSensitive(found_dev, "keepUntilOff");
+                    if (cJSON_IsTrue(keep) || (cJSON_IsNumber(keep) && keep->valueint == 1) ||
+                        (cJSON_IsString(keep) && (!strcmp(keep->valuestring, "1") || !strcasecmp(keep->valuestring, "true"))))
+                        cJSON_AddTrueToObject(found_dev, "keepUntilOff");
                 }
 
                 cJSON *j_pao = cJSON_GetObjectItemCaseSensitive(p, "isPowerAlwaysOn");

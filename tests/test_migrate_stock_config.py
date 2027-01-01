@@ -228,6 +228,17 @@ class StockMigrationTest(unittest.TestCase):
         self.assertFalse(self.devices["Soundbar"]["isPowerAlwaysOn"])  # type 2 uses its toggle
         self.assertFalse(self.devices["TV"]["isPowerAlwaysOn"])
 
+    def test_power_between_activities(self):
+        stock = json.loads(json.dumps(DEVICE_LIST))
+        stock["DevicesWithFeatures"][0]["DeviceFeatures"][-1]["IsPoweredOnBetweenActivities"] = True
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (root / "DeviceList.json").write_text(json.dumps(stock))
+        mig.migrate_directory(str(root), str(root / "out"))
+        tv, bar = json.loads((root / "out/config/devices.json").read_text())["devices"][:2]
+        self.assertTrue(tv["keepUntilOff"])
+        self.assertFalse(tv["isPowerAlwaysOn"])
+        self.assertNotIn("keepUntilOff", bar)
+
     def test_manual_power_types(self):
         path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "DeviceList.json"
         discrete = {"PowerOnActions": press("PowerOn"), "PowerOffActions": press("PowerOff")}
@@ -292,6 +303,24 @@ class StockMigrationTest(unittest.TestCase):
         self.assertEqual(sb["powerOnSequence"], [])
         self.assertEqual(sb["powerOffSequence"], [])
         self.assertEqual([s["command"] for s in self.devices["Player"]["powerOffSequence"]], ["Sleep"])
+
+    def test_activity_power_rules(self):
+        stock = json.loads(json.dumps(ACTIVITY_LIST))
+        roles = stock["Activities"][0]["Roles"]
+        roles[0].update(PowerOffOrder=2, NextDevicePowerOnDelay=4000)
+        roles[1].update(PowerOffOrder=1)
+        roles.append(dict(roles[0]))
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (root / "DeviceList.json").write_text(json.dumps(DEVICE_LIST))
+        (root / "ActivityList.json").write_text(json.dumps(stock))
+        mig.migrate_directory(str(root), str(root / "out"))
+        first, second = json.loads((root / "out/config/activities.json").read_text())["activities"][:2]
+        tv, bar = first["deviceIds"]
+        self.assertEqual(first["powerRules"], [{"deviceId": tv, "offOrder": 2, "waitMs": 4000},
+                                              {"deviceId": bar, "offOrder": 1}])
+        self.assertNotIn("powerRules", second)
+        clean, _ = mig.sanitize_activities_json({"activities": [first]})
+        self.assertEqual(clean["activities"][0]["powerRules"], first["powerRules"])
 
     def test_activity_inputs(self):
         watch = self.activities["Watch TV"]
