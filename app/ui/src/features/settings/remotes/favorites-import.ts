@@ -268,7 +268,10 @@ function pick(commands: readonly DeviceCommand[], names: readonly string[]): Dev
 }
 
 /** The device's digit commands, 0 to 9, or null when one is missing; and its Enter command. */
-export function channelKeys(commands: readonly DeviceCommand[], finish?: string): {
+export function channelKeys(
+  commands: readonly DeviceCommand[],
+  finish?: string,
+): {
   digits: DeviceCommand[] | null;
   enter: DeviceCommand | null;
 } {
