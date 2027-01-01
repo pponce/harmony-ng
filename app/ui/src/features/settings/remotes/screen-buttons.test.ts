@@ -63,7 +63,8 @@ describe('screen buttons', () => {
     expect(screenButtonForm(pad, devices, combined.id, false, true).action).toBe('device_numpad');
     expect(screenButtonFromForm(form, stored, devices, 'Sleep')).toBeNull();
     form.action = 'command';
-    expect(screenButtonFromForm(form, pad, devices, 'Sleep', combined.id)).not.toHaveProperty('page');
+    const restored = screenButtonFromForm(form, pad, devices, 'Sleep', combined.id);
+    expect(restored).not.toHaveProperty('page');
   });
 
   it('reads an activity’s list, none when it has none, and a device page without one as null', () => {

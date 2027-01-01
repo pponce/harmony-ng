@@ -55,7 +55,9 @@
   }
 
   function remove(id: string): void {
-    if (draft.powerRules) draft.powerRules = draft.powerRules.filter((rule) => rule.deviceId !== id);
+    if (draft.powerRules) {
+      draft.powerRules = draft.powerRules.filter((rule) => rule.deviceId !== id);
+    }
     const device = byId(id);
     draft.deviceIds = draft.deviceIds.filter((candidate) => candidate !== id);
     // Its input goes with it: no input is set on a device the activity does not use.

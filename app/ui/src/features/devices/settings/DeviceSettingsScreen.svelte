@@ -95,9 +95,8 @@
   let pluginReads = 0;
 
   const kinds = $derived(base && deviceKinds(base));
-  const channelCommands = $derived(
-    [...new Set(macroTargets((base?.commands ?? []).map(commandOf)).map((cmd) => cmd.name))],
-  );
+  const channelTargets = $derived(macroTargets((base?.commands ?? []).map(commandOf)));
+  const channelCommands = $derived([...new Set(channelTargets.map((cmd) => cmd.name))]);
   const hasDigits = $derived(channelCommands.some((name) => /^(number)?[0-9]$/i.test(name)));
   const changes = $derived(base && form ? formChanges(base, form, inventory.devices) : {});
   const dirty = $derived(Object.keys(changes).length > 0);

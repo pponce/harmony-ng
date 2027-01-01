@@ -249,7 +249,8 @@ export function screenButtonForm(
   const device = deviceById(devices, target);
   const index = button.command ? commandIndex(commandsOf(device), button) : firstOffered(device);
   let action: ScreenButtonAction = 'command';
-  if (onDevice && button.action === 'open_page' && button.page === 'numpad') action = 'device_numpad';
+  const devicePad = onDevice && button.action === 'open_page' && button.page === 'numpad';
+  if (devicePad) action = 'device_numpad';
   else if (keepsAction(button, allowOpenApp)) action = 'kept';
   else if (isSleepTimer(button)) action = 'sleep_timer';
   else if (isSequenceButton(button)) action = 'sequence';

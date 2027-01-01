@@ -2619,7 +2619,8 @@ const en = {
     power_order: 'Power-on order',
     power_timing: 'Power settings for {name}',
     power_wait: 'Additional startup wait (ms)',
-    power_wait_hint: 'Pause after this device starts in this activity. Shared devices skip the wait.',
+    power_wait_hint:
+      'Pause after this device starts in this activity. Shared devices skip the wait.',
     off_order: 'Power-off order',
     off_order_hint: 'Lower numbers turn off first. Use 0 to follow the power-on position.',
     no_devices: 'No devices yet: add them below.',
