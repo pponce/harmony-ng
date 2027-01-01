@@ -258,6 +258,20 @@ describe('ScreenButtonList', () => {
     expect(state.map.devices).toEqual({});
   });
 
+  it.each(['1', 'Number1', 'Preset'])('adds a device number pad for a %s command', async (name) => {
+    const box: Device = { id: '70', name: 'Box', type: 'IR', commands: [{ name }] };
+    const { state, stored } = setup({ scope: 'device', deviceId: box.id }, undefined, [box]);
+    if (name === 'Preset') {
+      state.map.devices = { [box.id]: { Number1: { command: name, deviceId: box.id } } };
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Choose the buttons' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add a button' }));
+    const action = within(sheet()).getByLabelText('Action type');
+    await userEvent.selectOptions(action, 'Number pad');
+    await userEvent.click(within(sheet()).getByRole('button', { name: 'Save' }));
+    expect(stored()?.at(-1)).toEqual({ label: '123', action: 'open_page', page: 'numpad' });
+  });
+
   it('offers no confirmation or icon-only on a device page, keeping what is stored', async () => {
     const { state, stored } = setup(lampPage);
     const toggle: ScreenButton = {
